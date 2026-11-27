@@ -77,13 +77,6 @@ export function StatCards({ s, period }: { s: Summary; period: string }) {
       data-testid="stat-cards"
     >
       <Card
-        title="Total Resorts"
-        info="Resorts that are open for bookings."
-        hint="Open resorts today"
-      >
-        <Count n={s.totalResorts} />
-      </Card>
-      <Card
         title="Total Bookings"
         info="Bookings made in the chosen period, including ones later cancelled."
         hint={`Booked ${period}`}
@@ -142,7 +135,7 @@ export function StatCards({ s, period }: { s: Summary; period: string }) {
   );
 }
 
-/** Period buttons and custom dates. A plain form (works without scripts); the resort is kept. */
+/** Period buttons and custom dates. A plain form (works without scripts). */
 export function PeriodForm({ f }: { f: DashboardFilter }) {
   return (
     <form
@@ -151,7 +144,6 @@ export function PeriodForm({ f }: { f: DashboardFilter }) {
       className="flex flex-wrap items-end gap-3"
       aria-label="Choose period"
     >
-      {f.resort ? <input type="hidden" name="resort" value={f.resort} /> : null}
       <div className="grid gap-1">
         <label htmlFor="range" className="text-sm font-medium">
           Period
@@ -328,13 +320,7 @@ export function ResortTable({ rows }: { rows: ResortRow[] }) {
   );
 }
 
-export function RecentBookings({
-  rows,
-  names,
-}: {
-  rows: RecentBooking[];
-  names: Map<string, string>;
-}) {
+export function RecentBookings({ rows }: { rows: RecentBooking[] }) {
   if (rows.length === 0)
     return (
       <EmptyState title="No bookings yet">
@@ -356,7 +342,6 @@ export function RecentBookings({
             >
               {b.code}
             </Link>{" "}
-            · {names.get(b.resortId) ?? "Resort"}
           </span>
           <span className="flex items-center gap-2">
             <DateText value={b.checkIn} />
@@ -368,13 +353,7 @@ export function RecentBookings({
   );
 }
 
-export function RecentPayments({
-  rows,
-  names,
-}: {
-  rows: RecentMoney[];
-  names: Map<string, string>;
-}) {
+export function RecentPayments({ rows }: { rows: RecentMoney[] }) {
   if (rows.length === 0)
     return (
       <EmptyState title="No payments yet">
@@ -396,7 +375,7 @@ export function RecentPayments({
             >
               {p.code}
             </Link>{" "}
-            · {names.get(p.resortId) ?? "Resort"} · <DateText value={p.date} />
+            · <DateText value={p.date} />
           </span>
           <span className="flex flex-wrap items-center gap-2">
             <Money
@@ -452,12 +431,10 @@ export function RecentActivity({
 export interface DashboardData {
   filter: DashboardFilter;
   summary: Part<Summary>;
-  resorts: Part<ResortRow[]>;
   alerts: Part<Alerts>;
   bookings: Part<RecentBooking[]>;
   money: Part<RecentMoney[]>;
   activity: Part<(ActivityRow & { at: string })[]>;
-  resortNames: Map<string, string>;
   /** the chart (a client component) and anything shown beside the alerts */
   chart: ReactNode;
   notices?: ReactNode;
@@ -474,15 +451,12 @@ export function DashboardView(d: DashboardData) {
       {body}
     </section>
   );
-  const scope = f.resort
-    ? (d.resortNames.get(f.resort) ?? "One resort")
-    : "All resorts";
   return (
     <main className="flex flex-1 flex-col gap-5 p-3 sm:p-4">
       <div>
         <h1 className="text-2xl font-semibold">Dashboard</h1>
         <p className="text-muted-foreground">
-          {scope} · {RANGE_LABELS[f.range]}: {period}
+          Into the Forest Resort · {RANGE_LABELS[f.range]}: {period}
         </p>
       </div>
       {f.problem ? (
@@ -508,20 +482,12 @@ export function DashboardView(d: DashboardData) {
           failed(href, "The alerts")
         ),
       )}
-      {section(
-        "By resort",
-        d.resorts.ok ? (
-          <ResortTable rows={d.resorts.data} />
-        ) : (
-          failed(href, "The resort table")
-        ),
-      )}
       {section("Collection over time", d.chart)}
       <div className="grid gap-5 lg:grid-cols-3">
         {section(
           "Recent bookings",
           d.bookings.ok ? (
-            <RecentBookings rows={d.bookings.data} names={d.resortNames} />
+            <RecentBookings rows={d.bookings.data} />
           ) : (
             failed(href, "Recent bookings")
           ),
@@ -529,7 +495,7 @@ export function DashboardView(d: DashboardData) {
         {section(
           "Recent payments and refunds",
           d.money.ok ? (
-            <RecentPayments rows={d.money.data} names={d.resortNames} />
+            <RecentPayments rows={d.money.data} />
           ) : (
             failed(href, "Recent payments")
           ),
@@ -543,11 +509,6 @@ export function DashboardView(d: DashboardData) {
           ),
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
-        <Link href="/settings/resorts" className="underline">
-          Manage resorts
-        </Link>
-      </p>
     </main>
   );
 }

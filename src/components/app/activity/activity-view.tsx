@@ -40,11 +40,9 @@ function recordLink(e: ActivityEntry): { href: string; text: string } | null {
 export function ActivityFilterForm({
   f,
   people,
-  resorts,
 }: {
   f: ActivityFilter;
   people: { id: string; name: string }[];
-  resorts: { id: string; name: string }[];
 }) {
   const n = activeFilterCount(f);
   return (
@@ -116,24 +114,6 @@ export function ActivityFilterForm({
               ))}
             </select>
           </div>
-          <div className="grid gap-1">
-            <label htmlFor="resort" className="text-sm font-medium">
-              Resort
-            </label>
-            <select
-              id="resort"
-              name="resort"
-              defaultValue={f.resort ?? "all"}
-              className={input}
-            >
-              <option value="all">All resorts</option>
-              {resorts.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
           <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-1">
             <div className="grid gap-1">
               <label htmlFor="from" className="text-sm font-medium">
@@ -190,13 +170,7 @@ export function ActivityFilterForm({
   );
 }
 
-function Entry({
-  e,
-  resortNames,
-}: {
-  e: ActivityEntry;
-  resortNames: Map<string, string>;
-}) {
+function Entry({ e }: { e: ActivityEntry }) {
   const rows = diffRows(e);
   const link = recordLink(e);
   return (
@@ -218,7 +192,6 @@ function Entry({
             {" · "}
           </>
         ) : null}
-        {e.resortId ? `${resortNames.get(e.resortId) ?? "—"} · ` : ""}
         {e.recordType === "booking" || !e.bookingCode
           ? ""
           : `Booking ${e.bookingCode} · `}
@@ -314,14 +287,10 @@ export function ActivityView({
   f,
   list,
   people,
-  resorts,
-  resortNames,
 }: {
   f: ActivityFilter;
   list: Loaded<{ rows: ActivityEntry[]; total: number }>;
   people: { id: string; name: string }[];
-  resorts: { id: string; name: string }[];
-  resortNames: Map<string, string>;
 }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
@@ -340,7 +309,7 @@ export function ActivityView({
           {f.problem}
         </p>
       ) : null}
-      <ActivityFilterForm f={f} people={people} resorts={resorts} />
+      <ActivityFilterForm f={f} people={people} />
       {!list.ok ? (
         <ErrorState
           title="The activity could not be loaded"
@@ -383,7 +352,7 @@ export function ActivityView({
           </p>
           <ol className="grid gap-3" aria-label="Activity">
             {list.data.rows.map((e) => (
-              <Entry key={e.id} e={e} resortNames={resortNames} />
+              <Entry key={e.id} e={e} />
             ))}
           </ol>
           <Pager f={f} total={list.data.total} />

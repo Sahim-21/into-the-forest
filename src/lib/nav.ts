@@ -109,7 +109,7 @@ export const MENU: readonly NavItem[] = [
   },
   {
     key: "resorts",
-    label: "Resorts",
+    label: "Resort",
     href: "/settings/resorts",
     icon: "resorts",
     ready: true,

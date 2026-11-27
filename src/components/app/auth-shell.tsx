@@ -22,7 +22,7 @@ export function AuthShell({
       <Card className="w-full max-w-md">
         <CardHeader>
           <p className="text-sm font-medium text-muted-foreground">
-            Resort Management
+            Into the Forest Resort
           </p>
           <CardTitle className="text-2xl">{title}</CardTitle>
           {description ? (

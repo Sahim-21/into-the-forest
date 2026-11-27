@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ReportView } from "@/components/app/reports/report-view";
 import { requireUser } from "@/lib/auth/session";
-import { loadResorts } from "@/lib/bookings/data";
 import { todayIst } from "@/lib/dates";
 import { fetchReportPage } from "@/lib/reports/data";
 import {
@@ -11,7 +10,6 @@ import {
   isReportKey,
   parseReportFilter,
 } from "@/lib/reports/definitions";
-import { resortChoices, resortNameMap } from "@/lib/resorts";
 
 export const metadata: Metadata = { title: "Report" };
 
@@ -31,12 +29,10 @@ export default async function ReportPage({
   const def = REPORTS[report];
   const today = todayIst();
   const f = parseReportFilter(def, await searchParams, today);
-  // one read of the resorts gives both the choices and the names
-  const resorts = await loadResorts();
   const page = await fetchReportPage(
     def,
     f,
-    resortNameMap(resorts),
+    new Map(),
     PAGE_SIZE,
     (f.page - 1) * PAGE_SIZE,
   );
@@ -45,7 +41,6 @@ export default async function ReportPage({
       def={def}
       f={f}
       page={page}
-      resorts={resortChoices(resorts)}
       today={today}
     />
   );

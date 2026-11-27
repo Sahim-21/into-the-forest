@@ -274,7 +274,7 @@ export function GuestDetailView({ d }: { d: GuestDetail }) {
             This guest has no bookings.
           </EmptyState>
         ) : (
-          <BookingTable rows={d.bookings} resortNames={d.resortNames} />
+          <BookingTable rows={d.bookings} />
         )}
       </section>
       <section className="grid gap-2" aria-label="Guest details">

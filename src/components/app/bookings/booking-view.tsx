@@ -122,11 +122,9 @@ function MoneyBox({ d }: { d: BookingDetail }) {
 
 function PaymentsTab({
   bookingId,
-  resortName,
   money,
 }: {
   bookingId: string;
-  resortName: string;
   money: { payments: MoneyRow[]; refunds: MoneyRow[] } | null;
 }) {
   if (money === null)
@@ -136,9 +134,6 @@ function PaymentsTab({
         retryHref={"/bookings/" + bookingId + "?tab=payments"}
       />
     );
-  const names = new Map<string, string>();
-  for (const r of [...money.payments, ...money.refunds])
-    names.set(r.resortId, resortName);
   const section = (
     title: string,
     rows: MoneyRow[],
@@ -170,7 +165,7 @@ function PaymentsTab({
             : "A refund can be added when the guest has paid more than is due, or after a cancellation."}
         </EmptyState>
       ) : (
-        <MoneyTable kind={kind} rows={rows} resortNames={names} />
+        <MoneyTable kind={kind} rows={rows} />
       )}
     </section>
   );
@@ -582,7 +577,6 @@ export function BookingView({
       {tab === "payments" ? (
         <PaymentsTab
           bookingId={b.id}
-          resortName={d.resort?.name ?? "—"}
           money={money}
         />
       ) : null}

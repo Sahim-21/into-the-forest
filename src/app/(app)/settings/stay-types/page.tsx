@@ -8,7 +8,7 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Stay types" };
+export const metadata: Metadata = { title: "Room types" };
 
 interface Stay {
   id: number;
@@ -33,11 +33,11 @@ export default async function StayTypesPage() {
           Back to Settings
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
-          Stay types ({stays.length})
+          Room types ({stays.length})
         </h1>
         <p className="text-muted-foreground">
-          Add any kind of stay and name it yourself. The first three are only
-          examples. Renaming or switching one off never changes an old booking.
+          Add or rename room sharing types. Renaming or switching one off never
+          changes an old booking.
         </p>
       </div>
       <Fold title="Add a stay type">

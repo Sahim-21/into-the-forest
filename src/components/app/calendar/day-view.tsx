@@ -33,13 +33,7 @@ function EnteredNote({ i }: { i: DayItem }) {
   );
 }
 
-function Who({
-  i,
-  resortNames,
-}: {
-  i: DayItem;
-  resortNames: Map<string, string>;
-}) {
+function Who({ i }: { i: DayItem }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -55,8 +49,7 @@ function Who({
         {i.guestName} · {i.guestMobile}
       </p>
       <p className="text-sm text-muted-foreground">
-        {resortNames.get(i.resortId) ?? "—"} · {i.pax}{" "}
-        {i.pax === 1 ? "person" : "people"} · Check-in{" "}
+        {i.pax} {i.pax === 1 ? "person" : "people"} · Check-in{" "}
         <DateText value={i.checkInAt} withTime /> · Check-out{" "}
         <DateText value={i.checkOutAt} withTime />
       </p>
@@ -64,13 +57,7 @@ function Who({
   );
 }
 
-function Row({
-  i,
-  resortNames,
-}: {
-  i: DayItem;
-  resortNames: Map<string, string>;
-}) {
+function Row({ i }: { i: DayItem }) {
   const addPayment = (
     <Link href={`/payments/new?booking=${i.bookingId}`} className={link}>
       Add Payment
@@ -83,7 +70,7 @@ function Row({
   );
   return (
     <li className="rounded-xl border p-3" data-kind={i.kind}>
-      <Who i={i} resortNames={resortNames} />
+      <Who i={i} />
       {i.kind === "payment" || i.kind === "refund" ? (
         <div className="mt-2 grid gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -157,19 +144,15 @@ const EMPTY: Record<Kind, string> = {
 export function CalendarDayView({
   date,
   resort,
-  resortName,
   today,
   tab,
   day,
-  resortNames,
 }: {
   date: string;
   resort: string | null;
-  resortName: string | null;
   today: string;
   tab: TabKey;
   day: Loaded<DayData>;
-  resortNames: Map<string, string>;
 }) {
   const kind = TABS.find((t) => t.key === tab)!.kind;
   const items = day.ok ? day.data.items.filter((i) => i.kind === kind) : [];
@@ -187,7 +170,7 @@ export function CalendarDayView({
           <div>
             <h1 className="text-2xl font-semibold">{dayTitle(date)}</h1>
             <p className="text-sm text-muted-foreground">
-              {resortName ?? "All resorts"} · India time (IST)
+              Into the Forest Resort · India time (IST)
               {date === today ? " · Today" : ""}
             </p>
           </div>
@@ -275,7 +258,6 @@ export function CalendarDayView({
                   <Row
                     key={`${i.kind}-${i.recordId ?? i.bookingId}-${i.amountPaise}`}
                     i={i}
-                    resortNames={resortNames}
                   />
                 ))}
               </ul>

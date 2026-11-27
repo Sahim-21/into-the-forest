@@ -5,7 +5,7 @@ import { Money } from "@/components/app/money";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { BookingTable } from "@/components/app/bookings/booking-list-view";
 import { requireUser } from "@/lib/auth/session";
-import { loadResortNames, loadSearch } from "@/lib/bookings/data";
+import { loadSearch } from "@/lib/bookings/data";
 import { cleanSearch } from "@/lib/bookings/list";
 import { cn } from "@/lib/utils";
 
@@ -23,10 +23,7 @@ export default async function SearchPage({
   const sp = await searchParams;
   const raw = Array.isArray(sp.q) ? sp.q[0] : sp.q;
   const q = cleanSearch(raw);
-  const [result, names] =
-    q === ""
-      ? [null, new Map<string, string>()]
-      : await Promise.all([loadSearch(q), loadResortNames()]);
+  const result = q === "" ? null : await loadSearch(q);
   return (
     <main className="flex flex-1 flex-col gap-5 p-3 sm:p-4">
       <h1 className="text-2xl font-semibold">Search</h1>
@@ -81,7 +78,7 @@ export default async function SearchPage({
               </p>
             ) : (
               <>
-                <BookingTable rows={result.data.bookings} resortNames={names} />
+                <BookingTable rows={result.data.bookings} />
                 {result.data.bookingTotal > result.data.bookings.length ? (
                   <Link
                     href={"/bookings?q=" + encodeURIComponent(q)}

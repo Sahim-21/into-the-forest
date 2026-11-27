@@ -13,8 +13,8 @@ export const metadata: Metadata = { title: "Settings" };
 const AREAS = [
   {
     href: "/settings/resorts",
-    title: "Resorts",
-    text: "Add resorts, change names, locations, contact numbers and logos, switch resorts on or off.",
+    title: "Resort info",
+    text: "Change the resort name, location, contact number and logo.",
   },
   {
     href: "/settings/co",
@@ -23,8 +23,8 @@ const AREAS = [
   },
   {
     href: "/settings/stay-types",
-    title: "Stay types",
-    text: "Add, rename and switch off the kinds of stay you offer.",
+    title: "Room types",
+    text: "Add, rename and switch off the room sharing types (2-Sharing, 4-Sharing, etc.).",
   },
   {
     href: "/settings/payment-apps",

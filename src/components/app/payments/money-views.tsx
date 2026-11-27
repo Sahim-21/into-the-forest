@@ -66,14 +66,12 @@ export function methodText(
 // ---------------------------------------------------------------- the list
 export function MoneyFilterForm({
   f,
-  resorts,
   people,
   providers,
   action,
   showStatus = true,
 }: {
   f: MoneyFilter;
-  resorts: { id: string; name: string }[];
   people: { id: string; name: string }[];
   providers: { id: number; name: string; method: string }[];
   action: string;
@@ -165,24 +163,6 @@ export function MoneyFilterForm({
               {providers.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({p.method === "upi" ? "UPI" : "Card"})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-1">
-            <label htmlFor="resort" className="text-sm font-medium">
-              Resort
-            </label>
-            <select
-              id="resort"
-              name="resort"
-              defaultValue={f.resort ?? "all"}
-              className={input}
-            >
-              <option value="all">All resorts</option>
-              {resorts.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
                 </option>
               ))}
             </select>
@@ -283,13 +263,11 @@ export function MoneyFilterForm({
 export function MoneyTable({
   kind,
   rows,
-  resortNames,
   hrefBase,
   selectedId,
 }: {
   kind: Kind;
   rows: MoneyRow[];
-  resortNames: Map<string, string>;
   hrefBase?: (r: MoneyRow) => string;
   selectedId?: string | null;
 }) {
@@ -311,9 +289,6 @@ export function MoneyTable({
               </th>
               <th scope="col" className="text-left font-medium">
                 Guest
-              </th>
-              <th scope="col" className="text-left font-medium">
-                Resort
               </th>
               <th scope="col" className="font-medium">
                 Amount
@@ -352,9 +327,6 @@ export function MoneyTable({
                   </Link>
                 </td>
                 <td className="text-left">{r.guestName}</td>
-                <td className="text-left">
-                  {resortNames.get(r.resortId) ?? "—"}
-                </td>
                 <td>
                   <Money paise={r.amountP} tone={tone(kind, r.status)} />
                 </td>
@@ -409,8 +381,7 @@ export function MoneyTable({
               · {r.guestName}
             </p>
             <p className="text-sm text-muted-foreground">
-              {methodText(r)} · <DateText value={r.date} /> ·{" "}
-              {resortNames.get(r.resortId) ?? "—"} · by{" "}
+              {methodText(r)} · <DateText value={r.date} /> · by{" "}
               {r.recordedByName ?? "—"}
             </p>
             <BackdatedNote r={r} />
@@ -464,13 +435,11 @@ export function MoneyPager({
 export function MoneyListView({
   f,
   list,
-  resortNames,
   people,
   providers,
 }: {
   f: MoneyFilter;
   list: Loaded<{ rows: MoneyRow[]; total: number }>;
-  resortNames: Map<string, string>;
   people: { id: string; name: string }[];
   providers: { id: number; name: string; method: string }[];
 }) {
@@ -499,7 +468,6 @@ export function MoneyListView({
       ) : null}
       <MoneyFilterForm
         f={f}
-        resorts={[...resortNames].map(([id, name]) => ({ id, name }))}
         people={people}
         providers={providers}
         action={path}
@@ -542,7 +510,6 @@ export function MoneyListView({
           <MoneyTable
             kind={f.kind}
             rows={list.data.rows}
-            resortNames={resortNames}
           />
           <MoneyPager f={f} total={list.data.total} path={path} />
         </>

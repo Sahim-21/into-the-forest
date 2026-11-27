@@ -14,7 +14,6 @@ import {
   MoneyTable,
 } from "@/components/app/payments/money-views";
 import { requireUser } from "@/lib/auth/session";
-import { loadResortNames } from "@/lib/bookings/data";
 import { todayIst } from "@/lib/dates";
 import {
   type BookingForMoney,
@@ -40,9 +39,8 @@ const word = (kind: Kind) => (kind === "payment" ? "payment" : "refund");
 export async function ListPage({ kind, sp }: { kind: Kind; sp: SP }) {
   await requireUser();
   const f = parseMoneyFilter(kind, sp);
-  const [list, resorts, people, providers] = await Promise.all([
+  const [list, people, providers] = await Promise.all([
     loadMoneyList(f),
-    loadResortNames(),
     loadPeople(),
     loadProviderChoices(),
   ]);
@@ -50,7 +48,6 @@ export async function ListPage({ kind, sp }: { kind: Kind; sp: SP }) {
     <MoneyListView
       f={f}
       list={list}
-      resortNames={resorts}
       people={people}
       providers={providers}
     />
@@ -249,10 +246,9 @@ export async function ApprovalsPage({ sp }: { sp: SP }) {
   const user = await requireUser();
   const kind: Kind = first(sp.tab) === "refunds" ? "refund" : "payment";
   const f = parseMoneyFilter(kind, sp, { queue: true });
-  const [list, counts, resorts] = await Promise.all([
+  const [list, counts] = await Promise.all([
     loadMoneyList(f),
     loadWaitingCounts(),
-    loadResortNames(),
   ]);
   const tabHref = (k: Kind, id?: string) =>
     `/approvals?tab=${k === "payment" ? "payments" : "refunds"}${id ? `&id=${id}` : ""}`;
@@ -320,7 +316,6 @@ export async function ApprovalsPage({ sp }: { sp: SP }) {
             <MoneyTable
               kind={kind}
               rows={rows}
-              resortNames={resorts}
               hrefBase={(r) => tabHref(kind, r.id)}
               selectedId={selected?.id}
             />

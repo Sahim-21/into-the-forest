@@ -107,10 +107,8 @@ function DateCell({ r, basis }: { r: RecordRow; basis: Basis }) {
 
 export function RecordFilterForm({
   f,
-  resorts,
 }: {
   f: RecordFilter;
-  resorts: { id: string; name: string }[];
 }) {
   const n = activeFilterCount(f);
   return (
@@ -146,24 +144,6 @@ export function RecordFilterForm({
           Dates and filters{n > 0 ? ` (${n} on)` : ""}
         </summary>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="grid gap-1">
-            <label htmlFor="resort" className="text-sm font-medium">
-              Resort
-            </label>
-            <select
-              id="resort"
-              name="resort"
-              defaultValue={f.resort ?? "all"}
-              className={input}
-            >
-              <option value="all">All resorts</option>
-              {resorts.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
           <div className="grid gap-1 sm:col-span-2 lg:col-span-1">
             <label htmlFor="basis" className="text-sm font-medium">
               Dates are
@@ -251,11 +231,9 @@ export function RecordFilterForm({
 
 export function RecordTable({
   rows,
-  resortNames,
   basis = "record",
 }: {
   rows: RecordRow[];
-  resortNames: Map<string, string>;
   basis?: Basis;
 }) {
   return (
@@ -272,9 +250,6 @@ export function RecordTable({
               </th>
               <th scope="col" className="text-left font-medium">
                 Booking ID
-              </th>
-              <th scope="col" className="text-left font-medium">
-                Resort
               </th>
               <th scope="col" className="text-left font-medium">
                 Guest
@@ -318,9 +293,6 @@ export function RecordTable({
                       {r.bookingCode}
                     </Link>
                   )}
-                </td>
-                <td className="text-left">
-                  {resortNames.get(r.resortId) ?? "—"}
                 </td>
                 <td className="text-left">
                   {r.guestName}
@@ -368,21 +340,16 @@ export function RecordTable({
             <p className="mt-1 text-sm">
               {r.guestName} · {r.guestMobile}
             </p>
-            <p className="text-sm text-muted-foreground">
-              {resortNames.get(r.resortId) ?? "—"}
-              {r.type !== "booking" ? (
-                <>
-                  {" "}
-                  ·{" "}
-                  <Link
-                    href={`/bookings/${r.bookingId}`}
-                    className="underline underline-offset-4"
-                  >
-                    {r.bookingCode}
-                  </Link>
-                </>
-              ) : null}
-            </p>
+            {r.type !== "booking" ? (
+              <p className="text-sm text-muted-foreground">
+                <Link
+                  href={`/bookings/${r.bookingId}`}
+                  className="underline underline-offset-4"
+                >
+                  {r.bookingCode}
+                </Link>
+              </p>
+            ) : null}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
               <dt className="text-muted-foreground">Date</dt>
               <dd className="text-right">
@@ -441,13 +408,9 @@ function Pager({ f, total }: { f: RecordFilter; total: number }) {
 export function OldRecordsView({
   f,
   list,
-  resorts,
-  resortNames,
 }: {
   f: RecordFilter;
   list: Loaded<{ rows: RecordRow[]; total: number }>;
-  resorts: { id: string; name: string }[];
-  resortNames: Map<string, string>;
 }) {
   const filtered = activeFilterCount(f) > 0 || f.q !== "";
   return (
@@ -467,7 +430,7 @@ export function OldRecordsView({
           {f.problem}
         </p>
       ) : null}
-      <RecordFilterForm f={f} resorts={resorts} />
+      <RecordFilterForm f={f} />
       {!list.ok ? (
         <ErrorState
           title="The records could not be loaded"
@@ -510,7 +473,6 @@ export function OldRecordsView({
           </p>
           <RecordTable
             rows={list.data.rows}
-            resortNames={resortNames}
             basis={f.basis}
           />
           <Pager f={f} total={list.data.total} />

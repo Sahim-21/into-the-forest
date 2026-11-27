@@ -222,38 +222,9 @@ export function BookingForm({
         </p>
       ) : null}
 
-      {/* 1. Resort */}
+      {/* 1. Guest */}
       <fieldset className="grid gap-3">
-        <legend className="text-lg font-semibold">1. Resort</legend>
-        {mode === "create" ? (
-          <OptionPicker
-            name="resortId"
-            label="Resort"
-            required
-            options={options.resorts.map((r) => ({
-              id: r.id,
-              label: r.name,
-              active: r.active,
-              hint: r.code,
-            }))}
-            value={v.resortId || null}
-            onChange={(id) => set({ resortId: id ? String(id) : "" })}
-            error={errors.resortId}
-          />
-        ) : (
-          <div className="grid gap-1">
-            <p className="font-medium">{edit?.resortName}</p>
-            <p className="text-sm text-muted-foreground">
-              The resort cannot be changed after the Booking ID is issued. To
-              fix it, cancel this booking and create a new one.
-            </p>
-          </div>
-        )}
-      </fieldset>
-
-      {/* 2. Guest */}
-      <fieldset className="grid gap-3">
-        <legend className="text-lg font-semibold">2. Guest</legend>
+        <legend className="text-lg font-semibold">1. Guest</legend>
         {v.guestId ? (
           <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted p-3">
             <p className="font-medium">
@@ -353,9 +324,9 @@ export function BookingForm({
         )}
       </fieldset>
 
-      {/* 3. Stay (includes the Amount and the Payment plan) */}
+      {/* 2. Stay (includes the Amount and the Payment plan) */}
       <fieldset className="grid gap-3">
-        <legend className="text-lg font-semibold">3. Stay</legend>
+        <legend className="text-lg font-semibold">2. Stay</legend>
         <div className="grid gap-1">
           <Label htmlFor="bookingDate">Booking date</Label>
           <Input
@@ -452,7 +423,7 @@ export function BookingForm({
           </div>
           <OptionPicker
             name="stayTypeId"
-            label="Stay type"
+            label="Room type"
             required
             options={options.stayTypes.map((s) => ({
               id: String(s.id),
@@ -641,10 +612,10 @@ export function BookingForm({
         ) : null}
       </fieldset>
 
-      {/* 4. C/O */}
+      {/* 3. C/O */}
       <fieldset className="grid gap-3">
         <legend className="text-lg font-semibold">
-          4. Who brought this booking (C/O)
+          3. Who brought this booking (C/O)
         </legend>
         <div
           className="grid grid-cols-2 gap-3 sm:grid-cols-4"
@@ -732,9 +703,9 @@ export function BookingForm({
         ) : null}
       </fieldset>
 
-      {/* 5. Remarks */}
+      {/* 4. Remarks */}
       <fieldset className="grid gap-2">
-        <legend className="text-lg font-semibold">5. Remarks</legend>
+        <legend className="text-lg font-semibold">4. Remarks</legend>
         <Textarea
           id="remarks"
           aria-label="Remarks"

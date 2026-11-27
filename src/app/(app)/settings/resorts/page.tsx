@@ -11,7 +11,7 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Resorts" };
+export const metadata: Metadata = { title: "Resort" };
 
 interface Resort {
   id: string;
@@ -50,20 +50,14 @@ export default async function ResortsPage() {
         <Link href="/settings" className="text-sm underline underline-offset-4">
           Back to Settings
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold">
-          Resorts ({resorts.length})
-        </h1>
+        <h1 className="mt-2 text-2xl font-semibold">Resort</h1>
         <p className="text-muted-foreground">
-          Add as many resorts as you need. The first four are only examples:
-          rename them, or switch them off. A resort&apos;s code starts every
-          Booking ID, so it stays fixed once the resort has a booking. Changing
-          a name never changes an old Booking ID.
+          Edit the resort&apos;s name, location, contact number and logo. The
+          resort&apos;s code starts every Booking ID, so it stays fixed once
+          the resort has a booking. Changing the name never changes an old
+          Booking ID.
         </p>
       </div>
-
-      <Fold title="Add a resort">
-        <ResortForm />
-      </Fold>
 
       <SearchList
         placeholder="Search resorts"

@@ -15,11 +15,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Resort Management",
-    template: "%s · Resort Management",
+    default: "Into the Forest Resort",
+    template: "%s · Into the Forest Resort",
   },
   description:
-    "Internal booking, payment and collection records for all resorts.",
+    "Internal booking, payment and collection records for Into the Forest Resort.",
   robots: { index: false, follow: false }, // internal app — never indexed
 };
 

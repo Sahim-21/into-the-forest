@@ -11,8 +11,6 @@ import {
   loadChart,
   loadRecentBookings,
   loadRecentMoney,
-  loadResortChoices,
-  loadResorts,
   loadSummary,
 } from "@/lib/dashboard/data";
 import { dashboardHref, parseDashboardFilter } from "@/lib/dashboard/filters";
@@ -29,30 +27,17 @@ export default async function DashboardPage({
   const user = await requireUser();
   const filter = parseDashboardFilter(await searchParams);
 
-  const [summary, resorts, alerts, bookings, money, activity, chart, choices] =
+  const [summary, alerts, bookings, money, activity, chart] =
     await Promise.all([
       loadSummary(filter),
-      loadResorts(filter),
       loadAlerts(filter),
       loadRecentBookings(filter),
       loadRecentMoney(filter),
       loadActivity(filter),
       loadChart(filter),
-      loadResortChoices(),
     ]);
 
-  // A resort id in the address that is not a real resort falls back to all resorts, with a plain explanation.
-  const names = new Map(choices.map((c) => [c.id, c.name]));
-  const effective =
-    filter.resort && !names.has(filter.resort) && choices.length > 0
-      ? {
-          ...filter,
-          resort: null,
-          problem:
-            filter.problem ??
-            "That resort was not found, so all resorts are shown.",
-        }
-      : filter;
+  const effective = filter;
   const href = dashboardHref(effective);
 
   const chartNode = !chart.ok ? (
@@ -74,12 +59,10 @@ export default async function DashboardPage({
     <DashboardView
       filter={effective}
       summary={summary}
-      resorts={resorts}
       alerts={alerts}
       bookings={bookings}
       money={money}
       activity={activity}
-      resortNames={names}
       chart={chartNode}
       notices={
         <Suspense fallback={null}>

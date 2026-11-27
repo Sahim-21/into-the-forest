@@ -65,24 +65,6 @@ export function FilterForm({
         </summary>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div className="grid gap-1">
-            <label htmlFor="resort" className="text-sm font-medium">
-              Resort
-            </label>
-            <select
-              id="resort"
-              name="resort"
-              defaultValue={f.resort ?? "all"}
-              className={input}
-            >
-              <option value="all">All resorts</option>
-              {(options?.resorts ?? []).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-1">
             <label htmlFor="status" className="text-sm font-medium">
               Status
             </label>
@@ -228,10 +210,8 @@ export function FilterForm({
 
 export function BookingTable({
   rows,
-  resortNames,
 }: {
   rows: BookingRow[];
-  resortNames: Map<string, string>;
 }) {
   return (
     <>
@@ -244,9 +224,6 @@ export function BookingTable({
             <tr className="border-b text-sm text-muted-foreground">
               <th scope="col" className="py-2 text-left font-medium">
                 Booking ID
-              </th>
-              <th scope="col" className="text-left font-medium">
-                Resort
               </th>
               <th scope="col" className="text-left font-medium">
                 Guest
@@ -294,9 +271,6 @@ export function BookingTable({
                     </>
                   ) : null}
                 </th>
-                <td className="text-left">
-                  {resortNames.get(r.resortId) ?? "—"}
-                </td>
                 <td className="text-left">{r.guestName}</td>
                 <td className="text-left">{r.guestMobile}</td>
                 <td className="text-left">
@@ -339,7 +313,7 @@ export function BookingTable({
               {r.guestName} · {r.guestMobile}
             </p>
             <p className="text-sm text-muted-foreground">
-              {resortNames.get(r.resortId) ?? "—"} · Check-in{" "}
+              Check-in{" "}
               <DateText value={r.checkInAt} /> · {r.pax}{" "}
               {r.pax === 1 ? "person" : "people"}
               {r.adjusted ? (
@@ -410,12 +384,10 @@ export function BookingListView({
   f,
   list,
   options,
-  resortNames,
 }: {
   f: BookingFilter;
   list: Loaded<{ rows: BookingRow[]; total: number }>;
   options: FormOptions | null;
-  resortNames: Map<string, string>;
 }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
@@ -477,7 +449,7 @@ export function BookingListView({
           <p className="text-sm text-muted-foreground" data-testid="count">
             {list.data.total} {list.data.total === 1 ? "booking" : "bookings"}
           </p>
-          <BookingTable rows={list.data.rows} resortNames={resortNames} />
+          <BookingTable rows={list.data.rows} />
           <Pager f={f} total={list.data.total} />
         </>
       )}

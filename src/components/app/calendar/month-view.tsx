@@ -165,14 +165,12 @@ export function MonthNav({
 export function CalendarMonthView({
   month,
   resort,
-  resortName,
   today,
   problem,
   days,
 }: {
   month: MonthRef;
   resort: string | null;
-  resortName: string | null;
   today: string;
   problem: string | null;
   days: Loaded<CalendarDay[]>;
@@ -185,7 +183,7 @@ export function CalendarMonthView({
         <div>
           <h1 className="text-2xl font-semibold">Calendar</h1>
           <p className="text-sm text-muted-foreground">
-            {resortName ?? "All resorts"} · India time (IST)
+            Into the Forest Resort · India time (IST)
           </p>
         </div>
         <Link

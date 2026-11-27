@@ -4,11 +4,13 @@
 -- No users, resorts, guests, bookings or money records are created here.
 -- =============================================================================
 
--- Stay types (decided Q2)
+-- Room types (sharing configurations: tariff is per person)
 insert into public.stay_types (name, sort_order) values
-  ('Resort Stay', 10),
-  ('Day Outing',  20),
-  ('Package',     30);
+  ('2-Sharing',   10),
+  ('4-Sharing',   20),
+  ('8-Sharing',   30),
+  ('12-Sharing',  40),
+  ('24-Sharing',  50);
 
 -- Payment providers (PRD 5.8): UPI apps and card networks
 insert into public.payment_providers (method, name, sort_order) values

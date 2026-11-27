@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { OldRecordsView } from "@/components/app/records/old-records-view";
 import { requireUser } from "@/lib/auth/session";
-import { loadResorts } from "@/lib/bookings/data";
 import { loadRecords } from "@/lib/records/data";
 import { parseRecordFilter } from "@/lib/records/filters";
-import { resortChoices, resortNameMap } from "@/lib/resorts";
 
 export const metadata: Metadata = { title: "Old Records" };
 
@@ -18,14 +16,11 @@ export default async function OldRecordsPage({
 }) {
   await requireUser();
   const f = parseRecordFilter(await searchParams);
-  // one read of the resorts gives both the choices and the names
-  const [list, resorts] = await Promise.all([loadRecords(f), loadResorts()]);
+  const list = await loadRecords(f);
   return (
     <OldRecordsView
       f={f}
       list={list}
-      resorts={resortChoices(resorts)}
-      resortNames={resortNameMap(resorts)}
     />
   );
 }

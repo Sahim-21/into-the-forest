@@ -46,17 +46,15 @@ export default async function NewBookingPage({
         guestEmail: data.email ?? "",
       });
   }
-  // "Add Booking for this date" from the calendar: the check-in date (and the resort) are filled in
+  // "Add Booking for this date" from the calendar: the check-in date is filled in
   const checkinParam = Array.isArray(sp.checkin) ? sp.checkin[0] : sp.checkin;
   if (checkinParam && isIsoDate(checkinParam))
     initial.checkInDate = checkinParam;
-  const resortParam = Array.isArray(sp.resort) ? sp.resort[0] : sp.resort;
-  if (
-    resortParam &&
-    options.ok &&
-    options.data.resorts.some((r) => r.id === resortParam && r.active)
-  )
-    initial.resortId = resortParam;
+  // Single resort: auto-select the only active resort so the form never shows a resort picker
+  if (options.ok && options.data.resorts.length > 0) {
+    const active = options.data.resorts.find((r) => r.active) ?? options.data.resorts[0];
+    initial.resortId = active.id;
+  }
   return (
     <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
       <div>

@@ -102,12 +102,10 @@ function Select({
 export function ReportFilterForm({
   def,
   f,
-  resorts,
   today,
 }: {
   def: ReportDef;
   f: ReportFilter;
-  resorts: { id: string; name: string }[];
   today: string;
 }) {
   const has = (name: ReportDef["uses"][number]) => def.uses.includes(name);
@@ -125,16 +123,6 @@ export function ReportFilterForm({
       aria-label={`Choose what the ${def.title} report shows`}
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {has("resort") ? (
-          <Field id="resort" label="Resort">
-            <Select
-              id="resort"
-              value={f.resort}
-              all="All resorts"
-              options={resorts.map((r) => [r.id, r.name] as const)}
-            />
-          </Field>
-        ) : null}
         {has("range") ? (
           <>
             <Field id="from" label="From">
@@ -474,18 +462,14 @@ export function ReportView({
   def,
   f,
   page,
-  resorts,
   today,
 }: {
   def: ReportDef;
   f: ReportFilter;
   page: ReportPage | null;
-  resorts: { id: string; name: string }[];
   today: string;
 }) {
-  const resortName = f.resort
-    ? (resorts.find((r) => r.id === f.resort)?.name ?? null)
-    : null;
+  const resortName = null;
   const tooBigForPdf = !!page && page.total > PDF_MAX_ROWS;
   const dl = cn(buttonVariants({ variant: "outline" }), "min-h-11 gap-2");
   const range = f.from && f.to ? periodText(f.from, f.to) : null;
@@ -522,7 +506,7 @@ export function ReportView({
           {f.problem}
         </p>
       ) : null}
-      <ReportFilterForm def={def} f={f} resorts={resorts} today={today} />
+      <ReportFilterForm def={def} f={f} today={today} />
       {page === null ? (
         <ErrorState
           title="The report could not be loaded"

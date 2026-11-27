@@ -4,7 +4,6 @@ import { requireUser } from "@/lib/auth/session";
 import {
   loadBookingList,
   loadFormOptions,
-  loadResortNames,
 } from "@/lib/bookings/data";
 import { parseBookingFilter } from "@/lib/bookings/list";
 
@@ -19,17 +18,15 @@ export default async function BookingsPage({
 }) {
   await requireUser();
   const f = parseBookingFilter(await searchParams);
-  const [list, options, names] = await Promise.all([
+  const [list, options] = await Promise.all([
     loadBookingList(f),
     loadFormOptions(),
-    loadResortNames(),
   ]);
   return (
     <BookingListView
       f={f}
       list={list}
       options={options.ok ? options.data : null}
-      resortNames={names}
     />
   );
 }
