@@ -91,7 +91,6 @@ describe("the list of reports (RD-01..)", () => {
       "period",
       "approved",
       "approvedCount",
-      "waiting",
       "refunds",
       "net",
     ]);
@@ -100,7 +99,6 @@ describe("the list of reports (RD-01..)", () => {
       "resort",
       "approved",
       "approvedCount",
-      "waiting",
       "refunds",
       "net",
     ]);
@@ -109,7 +107,6 @@ describe("the list of reports (RD-01..)", () => {
       "method",
       "approved",
       "approvedCount",
-      "waiting",
       "refunds",
       "net",
     ]);
@@ -118,12 +115,12 @@ describe("the list of reports (RD-01..)", () => {
     const labels = REPORT_KEYS.flatMap((k) =>
       REPORTS[k].columns(defaultFilter(REPORTS[k], TODAY)).map((c) => c.label),
     );
-    expect(labels).toContain("Total Collection (Approved)");
+    expect(labels).toContain("Total Collection");
     expect(labels).toContain("Waiting for Approval");
     expect(labels.join("|")).not.toMatch(/Paid and Approved/);
     for (const k of ["collection", "resort-wise", "payment-methods"] as const)
       expect(REPORTS[k].approvalRule(defaultFilter(REPORTS[k], TODAY))).toMatch(
-        /Waiting for Approval is shown apart/,
+        /reversed payments are never counted/,
       );
   });
   it("RD-06: the page sizes: 25 on the screen, 1,000 a call for a file, 1,000 rows at most in a PDF", () => {
@@ -357,7 +354,7 @@ describe("links and file names (RD-15..)", () => {
       method: "upi",
     });
     expect(filterText(REPORTS.refunds, f, "Test Resort Alpha")).toBe(
-      "Resort: Test Resort Alpha · Period: 1 Mar 2026 – 31 Mar 2026 · Status: Waiting for Approval · Paid by: UPI",
+      "Resort: Test Resort Alpha · Period: 1 Mar 2026 – 31 Mar 2026 · Status: Not counted yet · Paid by: UPI",
     );
     expect(
       filterText(

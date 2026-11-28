@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BrandMark } from "@/components/app/brand-mark";
 import {
   Card,
   CardContent,
@@ -18,12 +19,15 @@ export function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <main className="flex flex-1 items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+    <main className="flex flex-1 flex-col items-center justify-center gap-5 p-4">
+      <div className="flex flex-col items-center gap-2">
+        <BrandMark className="size-12 rounded-xl [&>svg]:size-7" />
+        <p className="text-lg font-semibold tracking-tight">
+          Into the Forest Resort
+        </p>
+      </div>
+      <Card className="w-full max-w-md shadow-lg">
         <CardHeader>
-          <p className="text-sm font-medium text-muted-foreground">
-            Into the Forest Resort
-          </p>
           <CardTitle className="text-2xl">{title}</CardTitle>
           {description ? (
             <CardDescription>{description}</CardDescription>

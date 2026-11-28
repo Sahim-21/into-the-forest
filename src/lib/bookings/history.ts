@@ -29,7 +29,7 @@ const FIELD_LABELS: Record<string, string> = {
   booking_date: "the booking date",
   check_in_at: "the check-in",
   check_out_at: "the check-out",
-  nights: "the nights",
+  nights: "the days",
   pricing_method: "the pricing method",
   tariff_per_person_paise: "the tariff",
   extra_charges_paise: "the extra charges",
@@ -181,19 +181,19 @@ export function describeBookingEvent(
       const money = amt !== null ? ` of ${formatPaise(amt)}` : "";
       if (e.action === "insert")
         return {
-          text: `${by} added a ${what}${money}. It is waiting for approval.`,
+          text: `${by} added a ${what}${money}.`,
           at,
         };
       if (fields.includes("status")) {
         const s = String(n.status);
+        // it counted as soon as it was added: that second step is not shown
+        if (s === "approved") return null;
         const verb =
-          s === "approved"
-            ? "approved"
-            : s === "rejected"
-              ? "rejected"
-              : s === "reversed"
-                ? "reversed"
-                : "changed";
+          s === "rejected"
+            ? "rejected"
+            : s === "reversed"
+              ? "reversed"
+              : "changed";
         return {
           text: withReason(
             `${by} ${verb} the ${what}${money}.`,

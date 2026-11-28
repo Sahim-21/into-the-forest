@@ -127,7 +127,6 @@ describe("bookings list screen (VW-01..)", () => {
             total: 2,
           },
         },
-        options,
       }),
     );
     expect(out).toContain("hidden overflow-x-auto md:block");
@@ -146,7 +145,6 @@ describe("bookings list screen (VW-01..)", () => {
         h(BookingListView, {
           f,
           list: { ok: true, data: { rows: [row()], total: 1 } },
-          options,
         }),
       ),
     );
@@ -157,8 +155,7 @@ describe("bookings list screen (VW-01..)", () => {
       "Check-in",
       "PAX",
       "Amount Due",
-      "Approved",
-      "Waiting",
+      "Received",
       "Pending",
       "Status",
     ])
@@ -169,7 +166,6 @@ describe("bookings list screen (VW-01..)", () => {
       h(BookingListView, {
         f,
         list: { ok: true, data: { rows: [], total: 0 } },
-        options,
       }),
     );
     expect(out).toContain('action="/bookings"');
@@ -177,13 +173,11 @@ describe("bookings list screen (VW-01..)", () => {
     for (const name of [
       "q",
       "status",
-      "co",
       "method",
       "dateType",
       "from",
       "to",
       "pending",
-      "waiting",
       "refund",
       "adjusted",
     ])
@@ -196,7 +190,6 @@ describe("bookings list screen (VW-01..)", () => {
           h(BookingListView, {
             f,
             list: { ok: true, data: { rows: [], total: 0 } },
-            options,
           }),
         ),
       ),
@@ -208,7 +201,6 @@ describe("bookings list screen (VW-01..)", () => {
           h(BookingListView, {
             f: searched,
             list: { ok: true, data: { rows: [], total: 0 } },
-            options,
           }),
         ),
       ),
@@ -217,7 +209,6 @@ describe("bookings list screen (VW-01..)", () => {
       h(BookingListView, {
         f,
         list: { ok: false },
-        options: null,
       }),
     );
     expect(failed).toContain('role="alert"');
@@ -231,7 +222,6 @@ describe("bookings list screen (VW-01..)", () => {
           h(BookingListView, {
             f: bad,
             list: { ok: true, data: { rows: [row()], total: 1 } },
-            options,
           }),
         ),
       ),
@@ -241,7 +231,6 @@ describe("bookings list screen (VW-01..)", () => {
       h(BookingListView, {
         f: p2,
         list: { ok: true, data: { rows: [row()], total: 60 } },
-        options,
       }),
     );
     expect(out).toContain("/bookings?q=asha");
@@ -419,17 +408,16 @@ describe("booking page (VW-07..)", () => {
     expect(t).toContain("Confirmed");
     for (const l of [
       "Amount Due",
-      "Total Collection (Approved)",
-      "Waiting for Approval",
-      "Refunds (Approved)",
+      "Total Collection",
+      "Not counted yet",
+      "Refunds",
       "Net Collection",
       "Pending Amount",
-      "Verified Remaining",
     ])
       expect(t).toContain(l);
     expect(t).toContain("₹5,000");
     expect(t).toContain("₹2,000");
-    expect(t).not.toContain("Paid and Approved");
+    expect(t).not.toMatch(/Approv|Verified/);
   });
   it("VW-08: extra payment and refund due appear only when there is one; a waiting refund is a separate line that changes no figure", () => {
     expect(text(view(detail()))).not.toContain("Extra Payment");
@@ -449,9 +437,7 @@ describe("booking page (VW-07..)", () => {
     );
     expect(t).toContain("Extra Payment");
     expect(t).toContain("Refund due");
-    expect(t).toContain(
-      "Refund ₹200 waiting for approval · still to record ₹300",
-    );
+    expect(t).toContain("Refund ₹200 not counted yet · still to record ₹300");
   });
   it("VW-09: a cancelled booking shows the red banner with the charge and the original amount; the charge is the Amount Due", () => {
     const d = detail(
@@ -489,13 +475,13 @@ describe("booking page (VW-07..)", () => {
       ),
     ).not.toContain("Edit");
   });
-  it("VW-11: details tab: guest link, IST dates and times, nights, pricing breakdown, remarks, who entered it", () => {
+  it("VW-11: details tab: guest link, IST dates without times, nights, pricing breakdown, remarks, who entered it", () => {
     const out = view(detail());
     const t = text(out);
     expect(out).toContain('href="/guests/g1"');
-    expect(t).toContain("12 Nov 2026, 2:00 PM");
-    expect(t).toContain("14 Nov 2026, 11:00 AM");
-    expect(t).toContain("2 nights");
+    expect(t).toContain("Check-in 12 Nov 2026 Check-out 14 Nov 2026");
+    expect(t).not.toContain("2:00 PM");
+    expect(t).toContain("Days 2 days");
     expect(t).toContain("Per person per stay");
     expect(t).toContain("Final Booking Amount");
     expect(t).toContain("Late arrival");
@@ -600,8 +586,8 @@ describe("booking page (VW-07..)", () => {
     const t = text(out);
     expect(t).toContain("AAA-2026-000001-P1");
     expect(t).toContain("UPI · PhonePe");
-    expect(t).toContain("Approved");
-    expect(t).toContain("Waiting for Approval");
+    expect(t).toContain("Recorded");
+    expect(t).toContain("Not counted yet");
     expect(t).toContain("Reversed");
     expect(t).toContain("Self-approved");
     expect(out).toContain('href="/payments/new?booking=b1"');
@@ -761,9 +747,8 @@ describe("the booking form (VW-19..)", () => {
       "1. Guest",
       "2. Stay",
       "Tariff per person",
-      "3. Who brought this booking (C/O)",
       "Payment plan",
-      "4. Remarks",
+      "3. Remarks",
       "Save Booking",
     ])
       expect(t).toContain(s);
@@ -777,8 +762,7 @@ describe("the booking form (VW-19..)", () => {
     // the pricing-method choice was removed: every booking is priced flat (no per-night multiplier)
     expect(t).not.toContain("Per person per night");
     expect(t).not.toContain("Per person per stay");
-    expect(t).toContain("Agent");
-    expect(t).toContain("Direct");
+    expect(t).not.toContain("C/O"); // who brought the booking is no longer asked
   });
   it("VW-20: touch-friendly: every field and button is at least 44px tall", () => {
     const out = html(

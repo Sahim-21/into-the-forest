@@ -125,9 +125,11 @@ export function nightsOf(
   return daysBetween(checkInDate, checkOutDate);
 }
 
-export function nightsText(nights: number | null): string {
+/** What a person reads: one night is one day, and coming and leaving on the same date is also 1 day. */
+export function daysText(nights: number | null): string {
   if (nights === null) return "";
-  return `${nights} ${nights === 1 ? "night" : "nights"}`;
+  const days = Math.max(nights, 1);
+  return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
 export interface AmountPreview {
@@ -138,7 +140,7 @@ export interface AmountPreview {
   calculatedFinalPaise: number;
   manualAdjustmentPaise: number;
   finalPaise: number;
-  /** "2 people × ₹2,500 × 2 nights = ₹10,000" */
+  /** "2 people × ₹2,500 × 2 days = ₹10,000" */
   line: string;
 }
 export type AmountResult =
@@ -166,7 +168,7 @@ export function previewAmounts(v: BookingFormValues): AmountResult {
       ok: false,
       problem:
         v.pricingMethod === "per_person_per_night"
-          ? "Check-out must be on a later day than check-in for a per-night stay."
+          ? "Check-out must be on a later day than check-in for a stay charged by the day."
           : "Check-out cannot be before check-in.",
     };
   }
@@ -202,7 +204,7 @@ export function previewAmounts(v: BookingFormValues): AmountResult {
     });
     const perNight = v.pricingMethod === "per_person_per_night";
     const t = (tariff as { paise: number }).paise;
-    const line = `${pax} ${pax === 1 ? "person" : "people"} × ${formatPaise(t)}${perNight ? ` × ${nightsText(nights)}` : ""} = ${formatPaise(a.basePaise)}`;
+    const line = `${pax} ${pax === 1 ? "person" : "people"} × ${formatPaise(t)}${perNight ? ` × ${daysText(nights)}` : ""} = ${formatPaise(a.basePaise)}`;
     return { ok: true, nights, ...a, line };
   } catch (e) {
     if (e instanceof CalcError) return { ok: false, problem: e.message };

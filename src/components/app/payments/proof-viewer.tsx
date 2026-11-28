@@ -34,7 +34,7 @@ export interface ProofItem {
  * The files of a payment or refund. A file opens through a link that works for 60 seconds and is made for the signed-in
  * person only (the storage bucket is private). Pictures can be zoomed. A wrong file on a WAITING item can be hidden with
  * a reason (never deleted); on an approved item the originals cannot be hidden, and files added later are marked
- * "Added after approval" with their date, person and reason.
+ * "Added later" with their date, person and reason.
  */
 export function ProofViewer({
   proofs,
@@ -96,7 +96,7 @@ export function ProofViewer({
                 </span>
                 {p.isCorrection ? (
                   <span className="rounded-md bg-self-soft px-1.5 py-0.5 text-xs font-medium text-self">
-                    Added after approval
+                    Added later
                   </span>
                 ) : null}
                 {p.hidden ? (

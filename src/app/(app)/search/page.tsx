@@ -35,7 +35,7 @@ export default async function SearchPage({
       >
         <div className="grid min-w-0 flex-1 gap-1">
           <label htmlFor="q" className="text-sm font-medium">
-            Booking ID, guest name, mobile number or C/O name
+            Booking ID, guest name or mobile number
           </label>
           <input
             id="q"

@@ -64,7 +64,7 @@ export function PlanEditor({
   function verify() {
     setVerifyMessage(null);
     if (!bookingId) {
-      setVerifyMessage("Save the booking first to verify payments.");
+      setVerifyMessage("Save the booking first to check payments.");
       return;
     }
     setVerifying(true);
@@ -164,7 +164,7 @@ export function PlanEditor({
                 onClick={verify}
               >
                 <ShieldCheck className="size-4" aria-hidden="true" />
-                {verifying ? "Checking…" : "Verify"}
+                {verifying ? "Checking…" : "Check paid"}
               </Button>
               <Button
                 type="button"
@@ -189,10 +189,10 @@ export function PlanEditor({
                   )}
                 >
                   {status.outstandingPaise === 0
-                    ? `Verified: paid in full (${formatPaise(status.amountPaise)})`
+                    ? `Paid in full (${formatPaise(status.amountPaise)})`
                     : status.coveredPaise > 0
-                      ? `Verified: partly paid, ${formatPaise(status.coveredPaise)} of ${formatPaise(status.amountPaise)}`
-                      : "Verified: not paid yet"}
+                      ? `Partly paid, ${formatPaise(status.coveredPaise)} of ${formatPaise(status.amountPaise)}`
+                      : "Not paid yet"}
                 </p>
               ) : null}
               {problem && r.amount !== "" ? (

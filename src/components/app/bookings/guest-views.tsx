@@ -253,9 +253,7 @@ export function GuestDetailView({ d }: { d: GuestDetail }) {
           <p className="text-xl font-semibold">{t.bookings}</p>
         </div>
         <div className="rounded-xl border p-3">
-          <p className="text-sm text-muted-foreground">
-            Total Collection (Approved)
-          </p>
+          <p className="text-sm text-muted-foreground">Total Collection</p>
           <p className="text-xl font-semibold">
             <Money paise={t.approvedP} tone="approved" />
           </p>

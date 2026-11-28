@@ -19,8 +19,8 @@ export const METHOD_LABELS: Record<Method, string> = {
   other: "Other",
 };
 
-/** D3: a screenshot or receipt is REQUIRED for these; optional for Cash and Other. */
-export const PROOF_REQUIRED: readonly Method[] = ["upi", "card", "cheque"];
+/** A screenshot or receipt is REQUIRED for cheques only; optional for Cash, UPI, Card and Other. */
+export const PROOF_REQUIRED: readonly Method[] = ["cheque"];
 export const needsProof = (m: Method | ""): boolean =>
   m !== "" && PROOF_REQUIRED.includes(m);
 /** The app / card type is chosen for UPI and Card only. */
@@ -212,13 +212,13 @@ export const WARNING_TEXT: Record<string, string> = {
 export const warningText = (code: string): string =>
   WARNING_TEXT[code] ?? "Please check the details of this entry.";
 
-/** "Payment of ₹1,500 added. Waiting for approval." plus any warnings. */
+/** "Payment of ₹1,500 added." plus any warnings. */
 export function savedMessage(
   kind: "payment" | "refund",
   paise: number,
   warnings: readonly string[],
 ): string {
-  const base = `${kind === "payment" ? "Payment" : "Refund"} of ${formatPaise(paise)} ${kind === "payment" ? "added" : "recorded"}. Waiting for approval.`;
+  const base = `${kind === "payment" ? "Payment" : "Refund"} of ${formatPaise(paise)} ${kind === "payment" ? "added" : "recorded"}.`;
   return warnings.length === 0
     ? base
     : `${base} ${warnings.map(warningText).join(" ")}`;
@@ -234,7 +234,7 @@ export interface RefundFigures {
 }
 export function refundHelp(f: RefundFigures): string[] {
   return [
-    `Approved ${formatPaise(f.approvedPaise)}`,
+    `Received ${formatPaise(f.approvedPaise)}`,
     `Refunds so far ${formatPaise(f.refundsApprovedPaise)}`,
     `Refund due ${formatPaise(f.refundDuePaise)}`,
     `Most you can refund: ${formatPaise(Math.max(f.mostPaise, 0))}`,

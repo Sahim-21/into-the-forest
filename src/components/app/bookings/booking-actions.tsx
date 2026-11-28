@@ -23,13 +23,12 @@ import {
 } from "@/lib/bookings/actions";
 import {
   buttonText,
-  helpText,
   parseCharge,
-  refundLine,
-  startingCharge,
+  refundSplit,
   type CancelKind,
 } from "@/lib/bookings/cancel";
-import type { PlanRowInput } from "@/lib/bookings/form";
+import { paiseText, type PlanRowInput } from "@/lib/bookings/form";
+import type { ProviderChoice } from "@/lib/payments/form";
 import type { EditPlanCheck } from "@/lib/bookings/plan";
 import { formatPaise } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -44,6 +43,10 @@ export interface ActionsBooking {
   finalPaise: number;
   chargePaise: number | null;
   approvedPaise: number;
+  /** recorded but not yet approved */
+  waitingPaise: number;
+  /** such a booking cannot be edited yet */
+  severalTariffs?: boolean;
   refundsApprovedPaise: number;
 }
 
@@ -54,10 +57,12 @@ export function BookingActions({
   booking,
   locked,
   today,
+  providers = [],
 }: {
   booking: ActionsBooking;
   locked: LockedRow[];
   today: string;
+  providers?: ProviderChoice[];
 }) {
   const router = useRouter();
   const [which, setWhich] = useState<Which>(null);
@@ -92,7 +97,7 @@ export function BookingActions({
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap gap-2">
-        {!final ? (
+        {!final && !b.severalTariffs ? (
           <Link
             href={`/bookings/${b.id}/edit`}
             className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
@@ -170,6 +175,12 @@ export function BookingActions({
           </>
         )}
       </div>
+      {!final && b.severalTariffs ? (
+        <p className="text-sm text-muted-foreground">
+          Editing a booking with several tariffs is not ready yet. To change it,
+          cancel it and add it again.
+        </p>
+      ) : null}
       {message ? (
         <p role="status" className="text-sm font-medium">
           {message}
@@ -186,8 +197,8 @@ export function BookingActions({
               key={which}
               kind={which}
               b={b}
-              locked={locked}
               today={today}
+              providers={providers}
               onDone={done}
             />
           ) : null}
@@ -260,70 +271,104 @@ function UndoDialog({
   );
 }
 
-const blankRows = (): PlanRowInput[] => [];
-
+/**
+ * Cancel or No-show: how much was received, how much goes back to the guest, and so what the resort keeps. Saying
+ * how the refund was paid records it in the same step; "Pay later" leaves it listed as still to be paid.
+ */
 function CancelDialog({
   kind,
   b,
-  locked,
   today,
+  providers,
   onDone,
 }: {
   kind: CancelKind;
   b: ActionsBooking;
-  locked: LockedRow[];
   today: string;
+  providers: ProviderChoice[];
   onDone: (m: string) => void;
 }) {
+  const [method, setMethod] = useState<"cash" | "upi" | "card" | "later" | "">(
+    "",
+  );
+  const [providerId, setProviderId] = useState("");
+  const [providerOther, setProviderOther] = useState("");
+  const [idemKey] = useState(() => crypto.randomUUID());
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(today);
-  const [charge, setCharge] = useState(startingCharge(kind, b.finalPaise));
-  const [chargeWhy, setChargeWhy] = useState("");
-  const [rows, setRows] = useState<PlanRowInput[]>(blankRows());
-  const [check, setCheck] = useState<EditPlanCheck | null>(null);
+  const received = Math.max(
+    b.approvedPaise + b.waitingPaise - b.refundsApprovedPaise,
+    0,
+  );
+  const [refund, setRefund] = useState(received === 0 ? "0" : "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const parsed = useMemo(
-    () => parseCharge({ charge }, b.finalPaise),
-    [charge, b.finalPaise],
+  const split = useMemo(
+    () => refundSplit(refund, received, b.finalPaise),
+    [refund, received, b.finalPaise],
   );
-  const needsWhy =
-    kind === "no_show" && parsed.ok && parsed.paise !== b.finalPaise;
-  const line = parsed.ok
-    ? refundLine(b.approvedPaise, b.refundsApprovedPaise, parsed.paise)
-    : null;
+  const needsApproval =
+    split.ok &&
+    split.refundPaise > Math.max(b.approvedPaise - b.refundsApprovedPaise, 0);
 
   function submit() {
     setMessage(null);
     const e: Record<string, string> = {};
-    if (!parsed.ok) e.charge = parsed.problem;
-    if (reason.trim().length < 5)
-      e.reason = "Please write the reason (at least 5 letters).";
-    if (needsWhy && chargeWhy.trim().length < 5)
-      e.chargeChangeReason =
-        "Please say why the charge is not the full amount (at least 5 letters).";
-    if (check && check.problems.length > 0) e.plan = check.problems[0];
+    if (!split.ok) e.refund = split.problem;
+    const refunding = split.ok && split.refundPaise > 0;
+    if (refunding && method === "")
+      e.method = "Please choose how the refund is paid.";
+    if (refunding && (method === "upi" || method === "card") && !providerId)
+      e.provider = "Please choose the payment app or card type.";
     setErrors(e);
-    if (Object.keys(e).length > 0) return;
+    if (!split.ok || Object.keys(e).length > 0) return;
+    const payNow = refunding && method !== "later" && method !== "";
     startTransition(async () => {
       const r = await cancelBookingAction({
         bookingId: b.id,
         expectedVersion: b.version,
         kind,
         date,
-        charge,
+        charge: paiseText(split.keptPaise),
         reason,
-        chargeChangeReason: chargeWhy,
-        plan: rows,
+        // a no-show charge below the full amount needs a reason: the same one
+        chargeChangeReason: reason,
+        plan: [],
+        ...(payNow
+          ? {
+              refund: {
+                amount: paiseText(split.refundPaise),
+                method,
+                providerId: method === "cash" ? "" : providerId,
+                providerOther,
+                idempotencyKey: idemKey,
+              },
+            }
+          : {}),
       });
-      if (r.ok) onDone(r.message ?? "Saved.");
-      else {
+      if (!r.ok) {
         setMessage(r.message);
         if (r.errors) setErrors(r.errors);
+        return;
       }
+      const done = r.message ?? "Saved.";
+      onDone(
+        payNow
+          ? `${done} Refund of ${formatPaise(split.refundPaise)} recorded.`
+          : refunding
+            ? `${done} Refund of ${formatPaise(split.refundPaise)} still to be paid.`
+            : done,
+      );
     });
   }
+
+  const error = (key: string) =>
+    errors[key] ? (
+      <p role="alert" className="text-sm text-destructive">
+        {errors[key]}
+      </p>
+    ) : null;
 
   return (
     <>
@@ -332,13 +377,123 @@ function CancelDialog({
           {kind === "cancelled" ? "Cancel Booking" : "Mark No-show"}
         </DialogTitle>
         <DialogDescription>
-          {b.code}. The original booking amount stays on record; the charge
-          below becomes the Amount Due.
+          {b.code}. Booking amount {formatPaise(b.finalPaise)}. Only what the
+          resort keeps stays as revenue.
         </DialogDescription>
       </DialogHeader>
       <div className="grid gap-4">
+        <dl className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-3">
+          <dt>Amount received</dt>
+          <dd className="text-right font-semibold tabular-nums">
+            {formatPaise(received)}
+          </dd>
+        </dl>
         <div className="grid gap-1">
-          <Label htmlFor="cancel-reason">Reason</Label>
+          <Label htmlFor="cancel-refund">Refund to guest (₹)</Label>
+          <Input
+            id="cancel-refund"
+            inputMode="decimal"
+            value={refund}
+            onChange={(e) => setRefund(e.target.value)}
+            className={field}
+            aria-invalid={errors.refund ? true : undefined}
+          />
+          <p className="text-sm text-muted-foreground">
+            Type 0 if nothing goes back.
+          </p>
+          {error("refund")}
+        </div>
+        <dl
+          className="grid grid-cols-2 gap-1 rounded-lg border p-3"
+          data-testid="resort-keeps"
+        >
+          <dt className="font-medium">Resort keeps</dt>
+          <dd className="text-right text-xl font-semibold tabular-nums">
+            {split.ok ? formatPaise(split.keptPaise) : "—"}
+          </dd>
+        </dl>
+        {split.ok && split.refundPaise > 0 ? (
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 text-sm font-medium">Refund paid by</legend>
+            <div className="grid grid-cols-4 gap-2">
+              {(
+                [
+                  ["cash", "Cash"],
+                  ["upi", "UPI"],
+                  ["card", "Card"],
+                  ["later", "Pay later"],
+                ] as const
+              ).map(([value, label]) => (
+                <label
+                  key={value}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-1 text-sm font-medium has-focus-visible:outline-2",
+                    method === value
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-input bg-background hover:bg-muted",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="refundMethod"
+                    value={value}
+                    checked={method === value}
+                    onChange={() => {
+                      setMethod(value);
+                      setProviderId("");
+                      setProviderOther("");
+                    }}
+                    className="sr-only"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {error("method")}
+            {method === "upi" || method === "card" ? (
+              <div className="grid gap-1">
+                <Label htmlFor="cancel-provider">
+                  {method === "upi" ? "Payment app" : "Card type"}
+                </Label>
+                <select
+                  id="cancel-provider"
+                  value={providerId}
+                  onChange={(e) => setProviderId(e.target.value)}
+                  className="min-h-11 rounded-lg border bg-background px-2 text-base sm:text-sm"
+                >
+                  <option value="">Choose</option>
+                  {providers
+                    .filter((p) => p.method === method && p.active)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+                {providers.find((p) => String(p.id) === providerId)?.name ===
+                "Other" ? (
+                  <Input
+                    aria-label="Name of the payment app"
+                    placeholder="Name of the payment app"
+                    value={providerOther}
+                    maxLength={60}
+                    onChange={(e) => setProviderOther(e.target.value)}
+                    className={field}
+                  />
+                ) : null}
+                {error("provider")}
+              </div>
+            ) : null}
+          </fieldset>
+        ) : null}
+        {needsApproval ? (
+          <p className="rounded-lg border border-waiting/50 bg-waiting-soft px-3 py-2 text-sm">
+            Some of this money is not counted yet, so this refund cannot be
+            recorded now. Choose Pay later.
+          </p>
+        ) : null}
+        <div className="grid gap-1">
+          <Label htmlFor="cancel-reason">Reason (optional)</Label>
           <Input
             id="cancel-reason"
             value={reason}
@@ -346,11 +501,7 @@ function CancelDialog({
             className={field}
             aria-invalid={errors.reason ? true : undefined}
           />
-          {errors.reason ? (
-            <p role="alert" className="text-sm text-destructive">
-              {errors.reason}
-            </p>
-          ) : null}
+          {error("reason")}
         </div>
         <div className="grid gap-1 sm:max-w-56">
           <Label htmlFor="cancel-date">Date</Label>
@@ -362,75 +513,11 @@ function CancelDialog({
             onChange={(e) => setDate(e.target.value)}
             className={field}
           />
-          {errors.date ? (
-            <p role="alert" className="text-sm text-destructive">
-              {errors.date}
-            </p>
-          ) : null}
+          {error("date")}
         </div>
-        <div className="grid gap-1 sm:max-w-56">
-          <Label htmlFor="cancel-charge">Cancellation charge (₹)</Label>
-          <Input
-            id="cancel-charge"
-            inputMode="decimal"
-            value={charge}
-            onChange={(e) => setCharge(e.target.value)}
-            className={field}
-            aria-invalid={errors.charge ? true : undefined}
-          />
-          <p className="text-sm text-muted-foreground">
-            {helpText(kind)} Booking amount: {formatPaise(b.finalPaise)}.
-          </p>
-          {errors.charge ? (
-            <p role="alert" className="text-sm text-destructive">
-              {errors.charge}
-            </p>
-          ) : null}
-        </div>
-        {needsWhy ? (
-          <div className="grid gap-1">
-            <Label htmlFor="cancel-charge-why">
-              Reason for changing the charge
-            </Label>
-            <Input
-              id="cancel-charge-why"
-              value={chargeWhy}
-              onChange={(e) => setChargeWhy(e.target.value)}
-              className={field}
-            />
-            {errors.chargeChangeReason ? (
-              <p role="alert" className="text-sm text-destructive">
-                {errors.chargeChangeReason}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-        {parsed.ok ? (
-          <PlanChangeSection
-            idPrefix="cancelplan"
-            bookingId={b.id}
-            newAmountDuePaise={parsed.paise}
-            locked={locked}
-            rows={rows}
-            onRows={setRows}
-            reason={reason}
-            allowMove={false}
-            onCheck={(c) => setCheck(c)}
-          />
-        ) : null}
-        {line ? (
-          <p className="font-medium" data-testid="refund-line">
-            {line}
-          </p>
-        ) : null}
-        {errors.plan && !rows.some((r) => r.amount !== "") ? (
-          <p role="alert" className="text-sm text-destructive">
-            {errors.plan}
-          </p>
-        ) : null}
-        {message ? (
+        {errors.charge || errors.plan || message ? (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {message}
+            {errors.charge ?? errors.plan ?? message}
           </p>
         ) : null}
         <Button className="min-h-12" disabled={pending} onClick={submit}>

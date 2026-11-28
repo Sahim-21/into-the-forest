@@ -81,10 +81,12 @@ function Item({
 }) {
   const Icon = ICONS[item.icon];
   const base =
-    "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium";
+    "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors";
+  // a thin line sets Settings and People apart from the daily work
+  const group = item.key === "settings" ? "mt-2 border-t pt-3" : undefined;
   if (!item.ready) {
     return (
-      <li>
+      <li className={group}>
         <span
           className={cn(
             base,
@@ -100,14 +102,16 @@ function Item({
     );
   }
   return (
-    <li>
+    <li className={group}>
       <Link
         href={item.href}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
         className={cn(
           base,
-          active ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+          active
+            ? "bg-primary text-primary-foreground shadow-sm"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
       >
         <Icon className="size-5 shrink-0" aria-hidden="true" />
@@ -125,7 +129,7 @@ export function Sidebar({ waiting }: { waiting: number | null }) {
   return (
     <nav
       aria-label="Main"
-      className="hidden w-56 shrink-0 overflow-y-auto border-r p-3 sm:block"
+      className="sticky top-16 hidden h-[calc(100dvh-4rem)] w-60 shrink-0 overflow-y-auto border-r bg-background p-3 sm:block"
       data-testid="sidebar"
     >
       <ul className="grid gap-1">
@@ -142,7 +146,7 @@ export function Sidebar({ waiting }: { waiting: number | null }) {
   );
 }
 
-/** The bottom bar on a phone: Dashboard, Bookings, Add, Approvals, More. */
+/** The bottom bar on a phone: Dashboard, Bookings, Add, Pending, More. */
 export function BottomNav({ waiting }: { waiting: number | null }) {
   const pathname = usePathname();
   const current = activeKey(pathname);
@@ -152,23 +156,27 @@ export function BottomNav({ waiting }: { waiting: number | null }) {
       <nav
         aria-label="Quick"
         data-testid="bottom-nav"
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgb(0_0_0/0.06)] sm:hidden"
       >
         <ul className="grid grid-cols-5">
           {mobileItems().map((item) => {
             const Icon = ICONS[item.icon];
             const text = item.badge === "waiting" ? badgeText(waiting) : null;
             const cls =
-              "relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium";
+              "relative flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium";
+            const pill =
+              "flex h-7 w-14 items-center justify-center rounded-full";
             if (item.key === "more") {
               return (
                 <li key={item.key}>
                   <button
                     type="button"
-                    className={cn(cls, "w-full")}
+                    className={cn(cls, "w-full text-muted-foreground")}
                     onClick={() => setOpen(true)}
                   >
-                    <Icon className="size-5" aria-hidden="true" />
+                    <span className={pill}>
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
                     More
                   </button>
                 </li>
@@ -198,11 +206,20 @@ export function BottomNav({ waiting }: { waiting: number | null }) {
                   className={cn(
                     cls,
                     current === item.key
-                      ? "text-primary"
+                      ? "text-foreground"
                       : "text-muted-foreground",
                   )}
                 >
-                  <Icon className="size-5" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      pill,
+                      current === item.key
+                        ? "bg-primary text-primary-foreground"
+                        : item.key === "add" && "bg-muted text-foreground",
+                    )}
+                  >
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
                   {item.key === "add" ? "Add" : item.label}
                   {text ? (
                     <span className="absolute top-1 right-3 rounded-full bg-waiting px-1.5 text-[10px] text-white">

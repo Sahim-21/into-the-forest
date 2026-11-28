@@ -4,6 +4,7 @@
  * it picks the database's own columns and gives them the names the table uses.
  */
 import { periodText } from "@/lib/dashboard/filters";
+import { toIstDate } from "@/lib/dates";
 import type { Database } from "@/lib/supabase/database.types";
 import {
   METHOD_LABELS,
@@ -25,6 +26,12 @@ export interface ReportPage {
   /** the totals row, by summary key */
   summary: Record<string, number>;
 }
+
+/** The India calendar date of a moment, or empty when it cannot be read. */
+const istDay = (value: string): string => {
+  const t = new Date(value);
+  return Number.isNaN(t.getTime()) ? "" : toIstDate(t);
+};
 
 const MONTHS = [
   "January",
@@ -175,7 +182,7 @@ export function mapMethods(data: Ret<"report_payment_methods">[]): ReportPage {
 }
 
 const PRICING: Record<string, string> = {
-  per_person_per_night: "Per person per night",
+  per_person_per_night: "Per person per day",
   per_person_per_stay: "Per person per stay",
 };
 
@@ -191,7 +198,7 @@ export function mapBookings(
       resort: resortOf(names, r.resort_id),
       guest: r.guest_name,
       bookingDate: r.booking_date,
-      checkIn: r.check_in_at,
+      checkIn: istDay(r.check_in_at),
       pax: r.pax,
       pricing: PRICING[r.pricing_method] ?? r.pricing_method,
       co: [r.co_category_name, r.co_name].filter(Boolean).join(" · ") || "—",
@@ -222,7 +229,7 @@ export function mapPending(
       code: r.booking_code,
       resort: resortOf(names, r.resort_id),
       guest: r.guest_name,
-      checkIn: r.check_in_at,
+      checkIn: istDay(r.check_in_at),
       status: r.status,
       due: r.due_paise,
       approved: r.approved_paise,
@@ -321,7 +328,7 @@ export function mapCancellations(
       guest: r.guest_name,
       status: r.status,
       cancelledOn: r.cancellation_date,
-      checkIn: r.check_in_at,
+      checkIn: istDay(r.check_in_at),
       original: r.original_paise,
       charge: r.charge_paise,
       approved: r.approved_paise,

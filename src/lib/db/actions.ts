@@ -32,6 +32,18 @@ export const createBooking = async (
     p_idem: idempotencyKey,
   });
 
+/** A booking with two or more tariffs. */
+export const createBookingLines = async (
+  payload: Json,
+  plan: Json[],
+  idempotencyKey: string,
+) =>
+  run("create_booking_lines", {
+    p_payload: payload,
+    p_plan: plan,
+    p_idem: idempotencyKey,
+  });
+
 export const updateBooking = async (
   id: string,
   expectedVersion: number,
@@ -84,6 +96,34 @@ export const cancelBooking = async (
     p_plan: o.plan ?? null,
   });
 
+/** Cancel (or no-show) and record the money paid back, both or neither. */
+export const cancelWithRefund = async (
+  id: string,
+  expectedVersion: number,
+  o: {
+    kind: "cancelled" | "no_show";
+    date: string;
+    chargePaise: number;
+    reason: string;
+    chargeChangeReason: string;
+    plan: Json[];
+    refund: Json;
+    idempotencyKey: string;
+  },
+) =>
+  run("cancel_with_refund", {
+    p_id: id,
+    p_expected_version: expectedVersion,
+    p_kind: o.kind,
+    p_date: o.date,
+    p_charge: o.chargePaise,
+    p_reason: o.reason,
+    p_charge_change_reason: o.chargeChangeReason,
+    p_plan: o.plan,
+    p_refund: o.refund,
+    p_idem: o.idempotencyKey,
+  });
+
 export const changeCancellationCharge = async (
   id: string,
   expectedVersion: number,
@@ -126,7 +166,8 @@ export const addPayment = async (
   files: Json[],
   idempotencyKey: string,
 ) =>
-  run("add_payment", {
+  // saved and approved in one step: there is no separate approval
+  run("record_payment", {
     p_payload: payload,
     p_files: files,
     p_idem: idempotencyKey,
@@ -163,7 +204,7 @@ export const addRefund = async (
   files: Json[],
   idempotencyKey: string,
 ) =>
-  run("add_refund", {
+  run("record_refund", {
     p_payload: payload,
     p_files: files,
     p_idem: idempotencyKey,

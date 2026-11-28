@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { linesBooking } from "@/lib/bookings/new-booking";
 import { fieldErrors, type FieldErrors } from "@/lib/auth/schemas";
 import { requireUser } from "@/lib/auth/session";
 import {
   cancelBooking,
+  cancelWithRefund,
   changeCancellationCharge,
   createBooking,
+  createBookingLines,
   planPreview,
   setBookingStatus,
   setPaymentSchedule,
@@ -19,16 +22,23 @@ import type { Result } from "@/lib/db/call";
 import { schedulePdf } from "@/lib/pdf/schedule";
 import { createClient } from "@/lib/supabase/server";
 import { todayIst } from "@/lib/dates";
-import { checkCancel, parseCharge } from "@/lib/bookings/cancel";
+import {
+  checkCancel,
+  optionalReason,
+  parseCharge,
+} from "@/lib/bookings/cancel";
 import {
   buildPayload,
   buildPlanRows,
+  paiseText,
   previewAmounts,
+  rupees,
   validateBooking,
 } from "@/lib/bookings/form";
 import {
   checkEditPlan,
   isPlanPreview,
+  planNeed,
   type PlanPreview,
 } from "@/lib/bookings/plan";
 import {
@@ -73,11 +83,21 @@ export async function createBookingAction(
   await requireUser();
   const p = saveNewBookingSchema.safeParse(input);
   if (!p.success) return zodFail(p.error);
-  const errors = validateBooking(p.data.values, { mode: "create" });
-  if (Object.keys(errors).length > 0)
-    return fail(CHECK, errors as Record<string, string>);
-  const { payload, plan } = buildPayload(p.data.values, "create");
-  const r = await createBooking(payload, plan, p.data.idempotencyKey);
+  const { values, lines, idempotencyKey } = p.data;
+  let r;
+  if (lines) {
+    const checked = linesBooking(values, lines);
+    if (!checked.ok)
+      return fail(CHECK, checked.errors as Record<string, string>);
+    const { payload, plan } = checked.booking;
+    r = await createBookingLines(payload, plan, idempotencyKey);
+  } else {
+    const errors = validateBooking(values, { mode: "create" });
+    if (Object.keys(errors).length > 0)
+      return fail(CHECK, errors as Record<string, string>);
+    const { payload, plan } = buildPayload(values, "create");
+    r = await createBooking(payload, plan, idempotencyKey);
+  }
   if (!r.ok) return asFail(r);
   const d = r.data as { id: string; booking_code: string; duplicate?: boolean };
   schedulePdf(d.id);
@@ -185,7 +205,7 @@ export async function verifyPlanAction(
 ): Promise<ActionResult<{ netCollectedPaise: number }>> {
   await requireUser();
   if (!/^[0-9a-f-]{36}$/i.test(bookingId))
-    return fail("Save the booking first to verify payments.");
+    return fail("Save the booking first to check payments.");
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("booking_financials")
@@ -219,7 +239,14 @@ export async function cancelBookingAction(
   await requireUser();
   const p = cancelSchema.safeParse(input);
   if (!p.success) return zodFail(p.error);
-  const v = p.data;
+  // the reason is optional; a no-show charge reason falls back to it
+  const v = {
+    ...p.data,
+    reason: optionalReason(p.data.reason),
+    chargeChangeReason: optionalReason(
+      p.data.chargeChangeReason.trim() || p.data.reason,
+    ),
+  };
   const cur = await currentBooking(v.bookingId);
   if (!cur || cur.final_amount_paise === null)
     return fail("We could not find that booking.");
@@ -229,26 +256,69 @@ export async function cancelBookingAction(
   if (!pv.ok) return asFail(pv);
   if (!isPlanPreview(pv.data))
     return fail("We could not work out the plan. Please try again.");
-  const c = checkCancel(v, {
+  // the cancel screen has no payment plan: whatever still has to be planned becomes one row due today
+  const toPlan = planNeed(pv.data, 0).rowsMustTotalPaise;
+  const values =
+    v.plan.length === 0 && toPlan > 0
+      ? {
+          ...v,
+          plan: [
+            {
+              label: "Cancellation charge",
+              dueDate: pv.data.today,
+              amount: paiseText(toPlan),
+            },
+          ],
+        }
+      : v;
+  const c = checkCancel(values, {
     finalPaise: cur.final_amount_paise,
     today: todayIst(),
     preview: pv.data,
   });
   if (Object.keys(c.errors).length > 0) return fail(CHECK, c.errors);
-  const r = await cancelBooking(v.bookingId, v.expectedVersion, {
+  const paid = v.refund ? rupees(v.refund.amount, null) : null;
+  if (v.refund) {
+    if (!paid || "error" in paid || paid.paise <= 0)
+      return fail(CHECK, { refund: "Please enter the refund amount." });
+    if (v.refund.method !== "cash" && v.refund.providerId === "")
+      return fail(CHECK, {
+        provider: "Please choose the payment app or card type.",
+      });
+  }
+  const cancelled = {
     kind: v.kind,
     date: v.date,
     chargePaise: charge.paise,
     reason: v.reason.trim(),
-    chargeChangeReason:
-      v.chargeChangeReason.trim() === ""
-        ? undefined
-        : v.chargeChangeReason.trim(),
-    plan: buildPlanRows(v.plan),
-  });
+    plan: buildPlanRows(values.plan),
+  };
+  const r =
+    v.refund && paid && "paise" in paid
+      ? await cancelWithRefund(v.bookingId, v.expectedVersion, {
+          ...cancelled,
+          chargeChangeReason: v.chargeChangeReason.trim(),
+          idempotencyKey: v.refund.idempotencyKey,
+          refund: {
+            amount_paise: paid.paise,
+            method: v.refund.method,
+            provider_id:
+              v.refund.method === "cash" ? null : Number(v.refund.providerId),
+            provider_other: v.refund.providerOther.trim() || null,
+            refund_date: v.date,
+          },
+        })
+      : await cancelBooking(v.bookingId, v.expectedVersion, {
+          ...cancelled,
+          chargeChangeReason:
+            v.chargeChangeReason.trim() === ""
+              ? undefined
+              : v.chargeChangeReason.trim(),
+        });
   if (!r.ok) return asFail(r);
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${v.bookingId}`);
+  revalidatePath("/refunds");
   schedulePdf(v.bookingId);
   return {
     ok: true,

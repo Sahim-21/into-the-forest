@@ -81,12 +81,12 @@ describe("account creation and booking cancellation need a real session", () => 
 });
 
 describe("the screenshot rule also applies when a waiting payment is edited", () => {
-  it("changing a waiting CASH payment to UPI without a file is refused at commit", async () => {
+  it("changing a waiting CASH payment to a cheque without a file is refused at commit", async () => {
     const b = await createBooking(w);
     const pid = await addPayment(w, b, { method: "cash" });
     await expectDbError(
       tx(w.owner, () =>
-        q(`update public.payments set method = 'upi' where id = $1`, [pid]),
+        q(`update public.payments set method = 'cheque' where id = $1`, [pid]),
       ),
       "PROOF_REQUIRED",
     );

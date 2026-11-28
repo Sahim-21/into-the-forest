@@ -63,7 +63,7 @@ export function parseCharge(
   return { ok: true, paise: c.paise };
 }
 
-/** "Already approved ₹3,000 → Refund due ₹2,000" (nothing when no refund is due). */
+/** "Already received ₹3,000 → Refund due ₹2,000" (nothing when no refund is due). */
 export function refundLine(
   approvedPaise: number,
   refundsApprovedPaise: number,
@@ -73,8 +73,8 @@ export function refundLine(
   const due = Math.max(net - chargePaise, 0);
   if (net <= 0) return null;
   return due > 0
-    ? `Already approved ${formatPaise(net)} → Refund due ${formatPaise(due)}`
-    : `Already approved ${formatPaise(net)} → No refund due`;
+    ? `Already received ${formatPaise(net)} → Refund due ${formatPaise(due)}`
+    : `Already received ${formatPaise(net)} → No refund due`;
 }
 
 export interface CancelCheck {
@@ -117,4 +117,52 @@ export function checkCancel(
     if (plan.problems.length > 0) errors.plan = plan.problems[0];
   }
   return { charge, plan, errors, needsChargeReason };
+}
+
+export const NO_REASON = "No reason given";
+
+/**
+ * A reason for cancelling is optional on the screen. The database still stores one of at least five letters, so an
+ * empty one is filled in and a very short one is kept with a few words in front of it.
+ */
+export function optionalReason(text: string): string {
+  const t = text.trim();
+  if (t === "") return NO_REASON;
+  return t.length >= MIN_REASON ? t : `Reason: ${t}`;
+}
+
+export type RefundResult =
+  | { ok: true; refundPaise: number; keptPaise: number }
+  | { ok: false; problem: string };
+
+/**
+ * The cancel screen asks only how much goes back to the guest. What the resort keeps (the cancellation charge) is
+ * the money received less that refund, so a cancelled booking never leaves anything pending.
+ */
+export function refundSplit(
+  refund: string,
+  receivedPaise: number,
+  finalPaise: number,
+): RefundResult {
+  const r = rupees(refund, null);
+  if ("error" in r)
+    return {
+      ok: false,
+      problem:
+        refund.trim() === ""
+          ? "Please enter the refund. Type 0 for no refund."
+          : r.error,
+    };
+  if (r.paise > receivedPaise)
+    return {
+      ok: false,
+      problem: `The refund cannot be more than the amount received (${formatPaise(receivedPaise)}).`,
+    };
+  const kept = receivedPaise - r.paise;
+  if (kept > finalPaise)
+    return {
+      ok: false,
+      problem: `More was received than the booking amount. Refund at least ${formatPaise(receivedPaise - finalPaise)}.`,
+    };
+  return { ok: true, refundPaise: r.paise, keptPaise: kept };
 }

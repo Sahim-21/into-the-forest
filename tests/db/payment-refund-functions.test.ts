@@ -225,10 +225,10 @@ describe("add_payment", () => {
     ]);
   });
 
-  it("PAF-03: UPI, card and cheque need a stored proof; cash may have none (D3, FR-PAY-2)", async () => {
+  it("PAF-03: a cheque needs a stored proof; cash and UPI may have none (D3, FR-PAY-2)", async () => {
     const b = await newBooking();
     const upi = { method: "upi", provider_id: 1 };
-    await expectDbError(addPayment(b, upi), "PROOF_REQUIRED");
+    await addPayment(b, upi);
     await expectDbError(
       addPayment(b, { method: "cheque" }, []),
       "PROOF_REQUIRED",
@@ -598,13 +598,13 @@ describe("refunds", () => {
     );
   });
 
-  it("PAF-33: a refund needs a reason; UPI/card/cheque refunds need proof in the refunds folder (D3)", async () => {
+  it("PAF-33: a refund needs a reason; cheque refunds need proof in the refunds folder (D3)", async () => {
     const over = await newBooking(500000);
     const p = await addPayment(over, { amount_paise: 700000 });
     await approvePay(p.id);
     await expectDbError(addRefund(over, { reason: "" }), "REASON_REQUIRED");
     await expectDbError(
-      addRefund(over, { method: "upi", provider_id: 1 }),
+      addRefund(over, { method: "cheque" }),
       "PROOF_REQUIRED",
     );
     await expectDbError(
@@ -719,7 +719,7 @@ describe("proof files", () => {
   it("PAF-40: extra files can be added while waiting, up to 5; a wrong file can be hidden but never the last required one", async () => {
     const b = await newBooking();
     const f1 = await file(b);
-    const a = await addPayment(b, { method: "upi", provider_id: 1 }, [f1]);
+    const a = await addPayment(b, { method: "cheque" }, [f1]);
     const added = await call<{ r: Json }>(
       `select public.add_proofs('payment', $1, $2::jsonb) as r`,
       [a.id, j([await file(b), await file(b)])],

@@ -10,8 +10,8 @@ export type Cell = string | number | null;
 export type ReportRow = Record<string, Cell>;
 
 const STATUS_WORDS: Record<string, string> = {
-  approved: "Approved",
-  waiting: "Waiting for Approval",
+  approved: "Recorded",
+  waiting: "Not counted yet",
   rejected: "Rejected",
   reversed: "Reversed",
   confirmed: "Confirmed",

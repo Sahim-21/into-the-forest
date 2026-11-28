@@ -4,7 +4,11 @@ import { BookingView, parseTab } from "@/components/app/bookings/booking-view";
 import { ErrorState } from "@/components/app/states";
 import { requireUser } from "@/lib/auth/session";
 import { loadBookingDetail } from "@/lib/bookings/data";
-import { loadMoneyList, type MoneyRow } from "@/lib/payments/data";
+import {
+  loadMoneyList,
+  loadProviderChoices,
+  type MoneyRow,
+} from "@/lib/payments/data";
 import { parseMoneyFilter } from "@/lib/payments/list";
 import { todayIst } from "@/lib/dates";
 
@@ -38,6 +42,8 @@ export default async function BookingPage({
   const first = (v: string | string[] | undefined) =>
     Array.isArray(v) ? v[0] : v;
   const tab = parseTab(sp.tab);
+  // the payment apps and card types for a refund made while cancelling
+  const providers = await loadProviderChoices();
   let money: { payments: MoneyRow[]; refunds: MoneyRow[] } | null = null;
   if (tab === "payments") {
     const [p, r] = await Promise.all([
@@ -55,6 +61,7 @@ export default async function BookingPage({
       money={money}
       tab={tab}
       today={todayIst()}
+      providers={providers}
       saved={first(sp.saved) === "1"}
       showReplaced={first(sp.replaced) === "1"}
     />

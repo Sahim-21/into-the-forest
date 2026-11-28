@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   updateBooking: vi.fn(),
   setBookingStatus: vi.fn(),
   cancelBooking: vi.fn(),
+  cancelWithRefund: vi.fn(),
   changeCancellationCharge: vi.fn(),
   setPaymentSchedule: vi.fn(),
   planPreview: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock("@/lib/db/actions", () => ({
   updateBooking: m.updateBooking,
   setBookingStatus: m.setBookingStatus,
   cancelBooking: m.cancelBooking,
+  cancelWithRefund: m.cancelWithRefund,
   changeCancellationCharge: m.changeCancellationCharge,
   setPaymentSchedule: m.setPaymentSchedule,
   planPreview: m.planPreview,
@@ -99,6 +101,7 @@ beforeEach(() => {
   m.updateBooking.mockResolvedValue({ ok: true, data: { version: 3 } });
   m.setBookingStatus.mockResolvedValue({ ok: true, data: {} });
   m.cancelBooking.mockResolvedValue({ ok: true, data: {} });
+  m.cancelWithRefund.mockResolvedValue({ ok: true, data: {} });
   m.changeCancellationCharge.mockResolvedValue({ ok: true, data: {} });
   m.setPaymentSchedule.mockResolvedValue({ ok: true, data: {} });
   m.planPreview.mockResolvedValue({ ok: true, data: preview });
@@ -125,6 +128,7 @@ const dbCalls = () =>
     m.updateBooking,
     m.setBookingStatus,
     m.cancelBooking,
+    m.cancelWithRefund,
     m.changeCancellationCharge,
     m.setPaymentSchedule,
     m.upsertCoEntry,
@@ -419,6 +423,56 @@ describe("status, cancel, charge, plan (ACT-U12..)", () => {
       plan: [{ label: "Cancellation charge", dueDate: TODAY, amount: "1000" }],
       ...over,
     });
+  const refund = (over: Record<string, unknown> = {}) => ({
+    amount: "2000",
+    method: "upi",
+    providerId: "3",
+    providerOther: "",
+    idempotencyKey: KEY,
+    ...over,
+  });
+  it("ACT-U13b: cancel with a refund: one database call carries both, dated the cancellation day", async () => {
+    m.planPreview.mockResolvedValue({
+      ok: true,
+      data: { ...preview, amount_due_paise: R(1000), to_plan_paise: R(1000) },
+    });
+    expect(await cancel({ refund: refund() })).toMatchObject({ ok: true });
+    expect(m.cancelBooking).not.toHaveBeenCalled();
+    expect(m.cancelWithRefund).toHaveBeenCalledWith(
+      ID,
+      2,
+      expect.objectContaining({
+        kind: "cancelled",
+        chargePaise: R(1000),
+        idempotencyKey: KEY,
+        refund: {
+          amount_paise: R(2000),
+          method: "upi",
+          provider_id: 3,
+          provider_other: null,
+          refund_date: TODAY,
+        },
+      }),
+    );
+  });
+  it("ACT-U13c: a refund without an amount, or UPI without an app, saves nothing", async () => {
+    m.planPreview.mockResolvedValue({
+      ok: true,
+      data: { ...preview, amount_due_paise: R(1000), to_plan_paise: R(1000) },
+    });
+    expect(await cancel({ refund: refund({ amount: "0" }) })).toMatchObject({
+      ok: false,
+      errors: { refund: expect.any(String) },
+    });
+    expect(await cancel({ refund: refund({ providerId: "" }) })).toMatchObject({
+      ok: false,
+      errors: { provider: expect.any(String) },
+    });
+    expect((await cancel({ refund: refund({ method: "cheque" }) })).ok).toBe(
+      false,
+    );
+    expect(dbCalls()).toBe(0);
+  });
   it("ACT-U13: cancel: the charge is typed (empty refused, zero allowed), the plan follows the charge", async () => {
     m.planPreview.mockResolvedValue({
       ok: true,
@@ -457,7 +511,7 @@ describe("status, cancel, charge, plan (ACT-U12..)", () => {
     });
     expect((await cancel({ charge: "0", plan: [] })).ok).toBe(true);
   });
-  it("ACT-U14: cancel: a charge above the booking amount, no reason and a future date are refused", async () => {
+  it("ACT-U14: cancel: a charge above the booking amount and a future date are refused; the reason is optional", async () => {
     expect(await cancel({ charge: "5001" })).toMatchObject({
       ok: false,
       errors: {
@@ -468,42 +522,34 @@ describe("status, cancel, charge, plan (ACT-U12..)", () => {
       ok: true,
       data: { ...preview, amount_due_paise: R(1000), to_plan_paise: R(1000) },
     });
-    expect(await cancel({ reason: "no" })).toMatchObject({
-      ok: false,
-      errors: { reason: expect.any(String) },
-    });
     expect(await cancel({ date: "2999-01-01" })).toMatchObject({
       ok: false,
       errors: { date: expect.any(String) },
     });
     expect(m.cancelBooking).not.toHaveBeenCalled();
+    // no reason, or a very short one: saved with wording the database accepts
+    expect((await cancel({ reason: "" })).ok).toBe(true);
+    expect((await cancel({ reason: "ill" })).ok).toBe(true);
+    expect(m.cancelBooking.mock.calls.map((c) => c[2].reason)).toEqual([
+      "No reason given",
+      "Reason: ill",
+    ]);
   });
-  it("ACT-U15: no-show with a changed charge needs its own reason", async () => {
+  it("ACT-U15: no-show with a changed charge: its reason is the one typed, or a stated default", async () => {
     m.planPreview.mockResolvedValue({
       ok: true,
       data: { ...preview, amount_due_paise: R(3000), to_plan_paise: R(3000) },
     });
     const plan = [{ label: "No-show charge", dueDate: TODAY, amount: "3000" }];
+    const base = { kind: "no_show", charge: "3000", plan };
+    expect((await cancel({ ...base, reason: "" })).ok).toBe(true);
     expect(
-      await cancel({ kind: "no_show", charge: "3000", plan }),
-    ).toMatchObject({
-      ok: false,
-      errors: { chargeChangeReason: expect.any(String) },
-    });
-    expect(
-      (
-        await cancel({
-          kind: "no_show",
-          charge: "3000",
-          plan,
-          chargeChangeReason: "Guest was ill",
-        })
-      ).ok,
+      (await cancel({ ...base, chargeChangeReason: "Guest was ill" })).ok,
     ).toBe(true);
-    expect(m.cancelBooking.mock.calls[0][2]).toMatchObject({
-      kind: "no_show",
-      chargeChangeReason: "Guest was ill",
-    });
+    expect(m.cancelBooking.mock.calls.map((c) => c[2])).toMatchObject([
+      { kind: "no_show", chargeChangeReason: "No reason given" },
+      { kind: "no_show", chargeChangeReason: "Guest was ill" },
+    ]);
   });
   it("ACT-U16: change the cancellation charge: only for a cancelled booking, with a reason", async () => {
     const body = {

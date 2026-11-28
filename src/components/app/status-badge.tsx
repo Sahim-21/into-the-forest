@@ -8,12 +8,12 @@ const LOOK: Record<
   { label: string; icon: typeof Check; tone: string }
 > = {
   approved: {
-    label: "Approved",
+    label: "Recorded",
     icon: Check,
     tone: "bg-approved-soft text-approved",
   },
   waiting: {
-    label: "Waiting for Approval",
+    label: "Not counted yet",
     icon: Clock,
     tone: "bg-waiting-soft text-waiting",
   },

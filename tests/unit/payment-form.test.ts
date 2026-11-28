@@ -59,10 +59,9 @@ const check = (
 ) => validateMoney(v, { kind, today: TODAY, files, providers });
 
 describe("proof rules (D3) (PF-01..)", () => {
-  it("PF-01: UPI, Card and Cheque need a file; Cash and Other do not", () => {
-    for (const m of ["upi", "card", "cheque"] as const)
-      expect(needsProof(m)).toBe(true);
-    for (const m of ["cash", "other", ""] as const)
+  it("PF-01: only a cheque needs a file", () => {
+    expect(needsProof("cheque")).toBe(true);
+    for (const m of ["cash", "upi", "card", "other", ""] as const)
       expect(needsProof(m)).toBe(false);
     expect(check(form({ method: "cheque" }))).toMatchObject({
       files: expect.stringContaining("required for Cheque"),
@@ -74,13 +73,14 @@ describe("proof rules (D3) (PF-01..)", () => {
     expect(check(form({ method: "other" })).files).toBeUndefined();
     expect(
       check(form({ method: "upi", providerId: "1" }), "payment", 0).files,
-    ).toBeTruthy();
+    ).toBeUndefined();
   });
   it("PF-02: labels say Required or Optional and change with the method", () => {
-    expect(proofLabel("upi")).toBe("Payment screenshot or receipt (required)");
+    expect(proofLabel("upi")).toBe("Payment screenshot or receipt (optional)");
+    expect(proofLabel("cheque")).toContain("(required)");
     expect(proofLabel("cash")).toBe("Payment screenshot or receipt (optional)");
     expect(proofLabel("card", "refund")).toBe(
-      "Refund screenshot or receipt (required)",
+      "Refund screenshot or receipt (optional)",
     );
     expect(referenceLabel("upi")).toContain("UPI");
     expect(referenceLabel("cheque")).toContain("Cheque number");
@@ -277,16 +277,16 @@ describe("what is sent to the database (PF-10..)", () => {
 describe("messages (PF-15..)", () => {
   it("PF-15: saved message, with warnings in plain words, never blocking", () => {
     expect(savedMessage("payment", R(1500), [])).toBe(
-      "Payment of ₹1,500 added. Waiting for approval.",
+      "Payment of ₹1,500 added.",
     );
     expect(savedMessage("refund", R(2000), [])).toBe(
-      "Refund of ₹2,000 recorded. Waiting for approval.",
+      "Refund of ₹2,000 recorded.",
     );
     const m = savedMessage("payment", R(1500), [
       "DUPLICATE_REFERENCE",
       "ABOVE_AMOUNT_DUE",
     ]);
-    expect(m).toContain("Waiting for approval.");
+    expect(m).toContain("Payment of ₹1,500 added.");
     expect(m).toContain("reference number");
     expect(m).toContain("more than the amount still pending");
     expect(warningText("SOMETHING_NEW")).toBe(
@@ -304,7 +304,7 @@ describe("messages (PF-15..)", () => {
         mostPaise: R(2500),
       }),
     ).toEqual([
-      "Approved ₹3,000",
+      "Received ₹3,000",
       "Refunds so far ₹500",
       "Refund due ₹2,000",
       "Most you can refund: ₹2,500",
@@ -376,7 +376,7 @@ describe("what a person may do by status (PF-17..)", () => {
     expect(reasonProblem("1234567890", MIN_CORRECTION_REASON)).toBeNull();
     expect(reasonProblem("     ")).toBeTruthy();
     expect(REVERSAL_BLOCKED_TEXT).toBe(
-      "This payment cannot be reversed because refunds depend on it. Reject or reverse the refunds first.",
+      "This payment cannot be reversed because refunds depend on it. Reverse the refunds first.",
     );
   });
 });

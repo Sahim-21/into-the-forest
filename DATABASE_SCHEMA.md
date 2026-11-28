@@ -209,6 +209,17 @@ Triggers on bookings:
 - A status change out of cancelled/no_show is blocked.
 - Amount columns are immutable while cancelled/no_show (only the charge can change, via RPC with a reason).
 
+### 2.8a `booking_tariffs` (several tariffs in one booking; migration 27, append-only)
+Only bookings with 2 to 10 tariffs have rows. On such a booking `bookings.tariff_lines` holds the number of rows, `pax` and `base_amount_paise` are the totals, and the stay type and tariff columns hold the first line. A deferred check refuses anything that makes the booking and its lines disagree, so its dates and amounts cannot be edited yet.
+
+| Column | Meaning |
+|---|---|
+| `id`, `booking_id`, `line_no` | the row, its booking and its order (1 to 10) |
+| `stay_type_id`, `stay_type_name` | the room sharing type and its name as booked |
+| `tariff_per_person_paise`, `pax` | price for one person (per day when priced per night) and people |
+| `amount_paise` | pax x tariff (x nights when priced per night) |
+| `created_at`, `created_by` | set by the database |
+
 ### 2.9 `payment_schedules` (Payment Plan)
 | Column | Type | Rules |
 |---|---|---|
@@ -606,7 +617,14 @@ No table changed. `booking_pdf_versions`, `pdf_jobs` and the private bucket `boo
 | `request_pdf_regeneration(booking)` | authenticated | queues a job "regenerate requested" |
 Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+8 over 99), 53 authenticated-callable (+5 over 48), 106 service-role-callable, 0 anon/PUBLIC; seven of the eight are SECURITY DEFINER, `pdf_hash` is SECURITY INVOKER; all have an empty `search_path`; tables, policies and triggers unchanged (21 / 26 / 105). No authenticated call of these functions has been made on hosted yet.
 
-## 5d. M7: calendar, old records and activity functions (migration 24, 2026-11-14; written and tested locally, NOT applied to hosted)
+## 5f. Owner changes (migrations 26 to 28; applied to hosted 2026-11-28 and verified)
+- **26:** `record_payment` and `record_refund` add and approve in one step (the app uses these); a screenshot or receipt is required for cheques only.
+- **27:** table `booking_tariffs`, column `bookings.tariff_lines`, function `create_booking_lines`; the check `bookings_base_formula` was replaced (approved by the owner); `pdf_booking_data` lists the tariffs.
+- **28:** `cancel_with_refund` cancels a booking and records the refund in one transaction.
+
+Checked on 2026-11-28 after applying: the hosted definitions equal a local rebuild of migrations 1 to 28 (line endings and NOT NULL catalog entries ignored); 22 tables, 127 functions; row counts unchanged. The hosted project had no migration history table; migrations 1 to 25 were recorded as applied first.
+
+## 5d. M7: calendar, old records and activity functions (migration 24, 2026-11-14; found on hosted 2026-11-28)
 No table, view, policy or trigger changed. Four read-only functions: SECURITY INVOKER (they run with the caller's rights, so row-level security applies), empty `search_path`, executable by `authenticated` only, active users only (`NOT_ALLOWED` otherwise), no dynamic SQL. All dates are IST. Money comes from the existing sources; nothing is recalculated.
 | Function | What it returns |
 |---|---|
@@ -617,7 +635,7 @@ No table, view, policy or trigger changed. Four read-only functions: SECURITY IN
 "Staying" on a day D: IST check-in date <= D < IST check-out date, for bookings that are not cancelled or no-show (the same exclusion as the dashboard's check-in and check-out counts).
 Expected hosted counts after migration 24 (from the local rebuild; projections, not verified on hosted): 111 functions (+4 over 107), 57 callable by signed-in users (+4 over 53), 110 callable by the service role, 0 anon/PUBLIC; tables, policies and triggers unchanged (21 / 26 / 105).
 
-## 5e. M8: report functions (migration 25, 2026-11-14; written and tested locally, NOT applied to hosted)
+## 5e. M8: report functions (migration 25, 2026-11-14; found on hosted 2026-11-28)
 Eleven read-only functions, SECURITY INVOKER, `set search_path = ''`, `revoke all ... from public, anon`, `grant execute ... to authenticated`; no dynamic SQL; RLS applies. File `20261111000025_reports.sql`, SHA-256 `e43bc78b80e16e743b8466638b3e2c2ac768570460413771d772875cd80b8b66`.
 - `report_check(p_from, p_to, p_max_days)` returns void: `NOT_ALLOWED` for a person who is not active; `INVALID_INPUT` for a reversed range, a missing date where a range is needed, or more than the allowed days (3,660).
 - `report_collection(p_from, p_to, p_resort, p_group 'day|week|month|year', p_split 'none|resort|method')`: approved payments by payment date, waiting payments apart, approved refunds by refund date, net; weeks start on Monday; period start/end clipped to the range.

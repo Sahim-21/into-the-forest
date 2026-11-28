@@ -51,6 +51,18 @@ export const bookingFormSchema = z.object({
 export const saveNewBookingSchema = z.object({
   values: bookingFormSchema,
   idempotencyKey: uuid,
+  /** sent only for a booking with two or more tariffs */
+  lines: z
+    .array(
+      z.object({
+        tariff: short(20),
+        stayTypeId: z.union([z.string().regex(/^\d{1,5}$/), z.literal("")]),
+        pax: short(6),
+      }),
+    )
+    .min(2)
+    .max(10, "A booking can have at most 10 tariffs.")
+    .optional(),
 });
 
 export const saveEditBookingSchema = z.object({
@@ -69,7 +81,17 @@ export const statusSchema = z.object({
   reason: short(300).optional(),
 });
 
+/** the money paid back at the moment of cancelling; left out when it is paid later */
+const cancelRefund = z.object({
+  amount: short(20),
+  method: z.enum(["cash", "upi", "card"]),
+  providerId: z.union([z.string().regex(/^\d{1,5}$/), z.literal("")]),
+  providerOther: short(60),
+  idempotencyKey: uuid,
+});
+
 export const cancelSchema = z.object({
+  refund: cancelRefund.optional(),
   bookingId: uuid,
   expectedVersion: z.number().int().min(1),
   kind: z.enum(["cancelled", "no_show"]),

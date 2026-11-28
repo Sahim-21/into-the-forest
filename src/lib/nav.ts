@@ -58,32 +58,17 @@ export const MENU: readonly NavItem[] = [
     ready: true,
   },
   {
-    key: "approvals",
-    label: "Waiting for Approval",
-    href: "/approvals",
-    icon: "approvals",
-    ready: true,
-    badge: "waiting",
-  },
-  {
-    key: "payments",
-    label: "Payments",
-    href: "/payments",
+    key: "pending",
+    label: "Pending",
+    href: "/pending",
     icon: "payments",
     ready: true,
   },
   {
     key: "refunds",
-    label: "Refunds",
+    label: "Cancellations & Refunds",
     href: "/refunds",
     icon: "refunds",
-    ready: true,
-  },
-  {
-    key: "calendar",
-    label: "Calendar",
-    href: "/calendar",
-    icon: "calendar",
     ready: true,
   },
   {
@@ -98,34 +83,6 @@ export const MENU: readonly NavItem[] = [
     label: "Collection Reports",
     href: "/reports",
     icon: "reports",
-    ready: true,
-  },
-  {
-    key: "old",
-    label: "Old Records",
-    href: "/old-records",
-    icon: "old",
-    ready: true,
-  },
-  {
-    key: "resorts",
-    label: "Resort",
-    href: "/settings/resorts",
-    icon: "resorts",
-    ready: true,
-  },
-  {
-    key: "partners",
-    label: "Agents & Partners",
-    href: "/settings/co",
-    icon: "partners",
-    ready: true,
-  },
-  {
-    key: "activity",
-    label: "Activity",
-    href: "/activity",
-    icon: "activity",
     ready: true,
   },
   {
@@ -149,7 +106,7 @@ export const MOBILE_KEYS = [
   "dashboard",
   "bookings",
   "add",
-  "approvals",
+  "pending",
   "more",
 ] as const;
 
@@ -181,7 +138,7 @@ export function showsResortFilter(pathname: string): boolean {
 
 /**
  * Which menu item is "where you are". The most specific built page whose address the current address starts with:
- * /settings/resorts lights up Resorts, not Settings; /settings/stay-types lights up Settings; /users/new lights up People.
+ * /bookings/new lights up Add Booking, not Bookings; /settings/stay-types lights up Settings; /users/new lights up People.
  */
 export function activeKey(pathname: string): string | null {
   let best: NavItem | null = null;

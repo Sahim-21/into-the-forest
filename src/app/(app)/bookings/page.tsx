@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { BookingListView } from "@/components/app/bookings/booking-list-view";
 import { requireUser } from "@/lib/auth/session";
-import {
-  loadBookingList,
-  loadFormOptions,
-} from "@/lib/bookings/data";
-import { parseBookingFilter } from "@/lib/bookings/list";
+import { loadBookingList } from "@/lib/bookings/data";
+import { parseListFilter } from "@/lib/bookings/range";
+import { todayIst } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Bookings" };
 
@@ -17,16 +15,7 @@ export default async function BookingsPage({
   searchParams: SearchParams;
 }) {
   await requireUser();
-  const f = parseBookingFilter(await searchParams);
-  const [list, options] = await Promise.all([
-    loadBookingList(f),
-    loadFormOptions(),
-  ]);
-  return (
-    <BookingListView
-      f={f}
-      list={list}
-      options={options.ok ? options.data : null}
-    />
-  );
+  const { f, range } = parseListFilter(await searchParams, todayIst());
+  const list = await loadBookingList(f);
+  return <BookingListView f={f} range={range} list={list} />;
 }

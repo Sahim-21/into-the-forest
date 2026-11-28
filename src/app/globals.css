@@ -6,6 +6,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-canvas: var(--canvas);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -67,6 +68,9 @@
 }
 
 :root {
+  --canvas: oklch(
+    0.975 0.002 260
+  ); /* the page behind the white header, menu and cards */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -78,19 +82,19 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.5 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: oklch(0.915 0.003 260);
+  --input: oklch(0.88 0.004 260);
   --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -123,6 +127,7 @@
 }
 
 .dark {
+  --canvas: oklch(0.12 0 0);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -179,7 +184,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-canvas text-foreground;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -198,4 +203,96 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* ---------------------------------------------------------------------------
+   The shared look of every screen, kept in one place. These sit in the
+   "components" layer, so a utility class written on an element still wins.
+   --------------------------------------------------------------------------- */
+@layer components {
+  main {
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+  }
+  main h1 {
+    letter-spacing: -0.025em;
+  }
+
+  /* bordered boxes are white cards on the grey page */
+  main :where(.rounded-xl.border, .rounded-lg.border) {
+    background-color: var(--card);
+  }
+  main a.rounded-xl:hover > [data-slot="card"] {
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  }
+
+  /* the numbered sections of the long forms */
+  main form > fieldset {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+    padding: 1rem;
+  }
+  main form > fieldset > legend {
+    float: left; /* lets the heading sit inside the card instead of on its border */
+    width: 100%;
+  }
+
+  /* tables */
+  main div.overflow-x-auto:has(> table) {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+  }
+  main table :where(th, td) {
+    padding: 0.7rem 0.625rem;
+  }
+  /* record numbers and dates never break across two lines */
+  main table :where(th[scope="row"], time) {
+    white-space: nowrap;
+  }
+  main table thead tr {
+    background-color: var(--muted);
+  }
+  main table thead th {
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+  main table tbody tr:hover {
+    background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+  }
+  main table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  /* quieter underlines on links */
+  main a.underline {
+    text-decoration-color: color-mix(in oklch, currentColor 30%, transparent);
+  }
+  main a.underline:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* more breathing room on a computer (outside the layers, so it wins over the pages' own padding) */
+@media (min-width: 64rem) {
+  main {
+    padding: 1.75rem 2rem;
+  }
+  /* screens that must fit in one view (Add Booking) */
+  main[data-compact] {
+    padding-block: 0.75rem;
+  }
+}
+
+/* the Bookings date boxes appear only for a custom range (works without scripts) */
+.range-bar:not(
+    :has(
+      #range option[value="custom"]:checked,
+      #period option[value="custom"]:checked
+    )
+  )
+  .range-custom {
+  display: none;
 }

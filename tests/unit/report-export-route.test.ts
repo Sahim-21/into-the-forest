@@ -129,7 +129,7 @@ describe("the CSV file (RX-06..)", () => {
     expect(lines[1]).toBe(
       "Date used: Daily collection · by payment date · refunds by refund date",
     );
-    expect(lines[2]).toMatch(/^Rule: .*Waiting for Approval is shown apart/);
+    expect(lines[2]).toMatch(/^Rule: .*reversed payments are never counted/);
     expect(lines[3]).toBe(
       "Resort: All resorts · Period: 1 Mar 2026 – 31 Mar 2026",
     );
@@ -137,11 +137,11 @@ describe("the CSV file (RX-06..)", () => {
     expect(lines[5]).toMatch(/^"Made on \d+ \w+ \d{4}, [\d:]+ [AP]M IST"$/);
     expect(lines[6]).toBe("");
     expect(lines[7]).toBe(
-      "Period,Total Collection (Approved),Payments,Waiting for Approval,Refunds (Approved),Net Collection",
+      "Period,Total Collection,Payments,Refunds,Net Collection",
     );
-    expect(lines[8]).toBe("2 Mar 2026,2000.00,1,0.00,0.00,2000.00");
-    expect(lines[9]).toBe("11 Mar 2026,1500.00,1,1000.00,500.00,1000.00");
-    expect(lines[10]).toBe("Total,3500.00,,1000.00,500.00,3000.00");
+    expect(lines[8]).toBe("2 Mar 2026,2000.00,1,0.00,2000.00");
+    expect(lines[9]).toBe("11 Mar 2026,1500.00,1,500.00,1000.00");
+    expect(lines[10]).toBe("Total,3500.00,,500.00,3000.00");
     expect(lines[11]).toBe("");
   });
   it("RX-08 (SEC-08): a guest called =HYPERLINK(...) is text in the file, not a formula; a comma in a name is quoted", async () => {
@@ -151,8 +151,9 @@ describe("the CSV file (RX-06..)", () => {
     );
     expect(body).toContain("'=Evil Guest");
     expect(body).not.toMatch(/(^|,)=Evil/m);
-    expect(body).toContain(",Agent · Test Agent,"); // the middle dot is plain text
-    expect(body).toContain("2026-03-31 23:30"); // India time, 24 hours, ISO date
+    expect(body).not.toContain("Test Agent"); // the report no longer has a C/O column
+    expect(body).toContain("2026-03-31"); // check-in: the India date, ISO, no time
+    expect(body).not.toContain("2026-03-31 23:30");
   });
   it("RX-09: a long list is read page after page (1,000 rows a call) until every row is in the file, and the totals are those of the whole list", async () => {
     const total = 2500;
@@ -255,14 +256,7 @@ describe("the PDF file (RX-13..)", () => {
     const model = m.render.mock.calls[0][0];
     expect(model.title).toBe("Collection report");
     expect(model.rows).toHaveLength(2);
-    expect(model.totalsRow).toEqual([
-      "Total",
-      "₹3,500",
-      "",
-      "₹1,000",
-      "₹500",
-      "₹3,000",
-    ]);
+    expect(model.totalsRow).toEqual(["Total", "₹3,500", "", "₹500", "₹3,000"]);
   });
   it("RX-14: more than 1,000 rows: a plain 413 that points to the CSV; nothing is rendered", async () => {
     m.fetchPage.mockResolvedValue({

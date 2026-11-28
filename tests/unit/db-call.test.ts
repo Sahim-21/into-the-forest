@@ -15,7 +15,7 @@ describe("calling a database function", () => {
   it("DBC-01: success returns the data untouched", async () => {
     const r = await callRpc<{ id: string }>(
       client({ data: { id: "x" } }),
-      "add_payment",
+      "record_payment",
       {},
     );
     expect(r).toEqual({ ok: true, data: { id: "x" } });
@@ -23,7 +23,7 @@ describe("calling a database function", () => {
   it("DBC-02: a rule error becomes a plain sentence, never the code or raw database text", async () => {
     const r = await callRpc(
       client({ error: { message: "REFUND_TOO_LARGE" } }),
-      "add_refund",
+      "record_refund",
       {},
     );
     expect(r).toEqual({

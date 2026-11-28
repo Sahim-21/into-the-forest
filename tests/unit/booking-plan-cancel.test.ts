@@ -279,13 +279,13 @@ describe("cancel and no-show (CAN-U1..)", () => {
     expect(buttonText("no_show")).toBe("Mark as No-show");
     expect(helpText("cancelled")).toContain("Amount the resort keeps");
     expect(refundLine(R(3000), 0, R(1000))).toBe(
-      "Already approved ₹3,000 → Refund due ₹2,000",
+      "Already received ₹3,000 → Refund due ₹2,000",
     );
     expect(refundLine(R(3000), R(500), R(1000))).toBe(
-      "Already approved ₹2,500 → Refund due ₹1,500",
+      "Already received ₹2,500 → Refund due ₹1,500",
     ); // refunds already approved count
     expect(refundLine(R(500), 0, R(1000))).toBe(
-      "Already approved ₹500 → No refund due",
+      "Already received ₹500 → No refund due",
     );
     expect(refundLine(0, 0, R(1000))).toBeNull();
   });

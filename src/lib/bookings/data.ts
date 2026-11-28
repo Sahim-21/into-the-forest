@@ -104,6 +104,14 @@ export async function loadFormOptions(): Promise<Loaded<FormOptions>> {
   });
 }
 
+export type BookingTariff = {
+  line_no: number;
+  stay_type_name: string;
+  tariff_per_person_paise: number;
+  pax: number;
+  amount_paise: number;
+};
+
 // ----------------------------------------------------------- the booking page
 export interface BookingDetail {
   booking: Booking;
@@ -116,6 +124,8 @@ export interface BookingDetail {
   } | null;
   guest: Guest | null;
   schedules: Schedule[];
+  /** the tariffs of a booking that has two or more, in order */
+  tariffs?: BookingTariff[];
   revisions: Revision[];
   adjustments: Adjustment[];
   timeline: { id: number; text: string; at: string }[];
@@ -217,8 +227,22 @@ export async function loadBookingDetail(
       uid
         ? ((people.data ?? []).find((p) => p.id === uid)?.full_name ?? null)
         : null;
+    // only bookings with several tariffs have lines
+    let tariffs: BookingTariff[] = [];
+    if ((booking.tariff_lines ?? 1) > 1) {
+      const lines = await supabase
+        .from("booking_tariffs")
+        .select(
+          "line_no, stay_type_name, tariff_per_person_paise, pax, amount_paise",
+        )
+        .eq("booking_id", id)
+        .order("line_no");
+      if (lines.error) throw new Error("tariffs");
+      tariffs = lines.data ?? [];
+    }
     return {
       booking,
+      tariffs,
       financials: fin.data ?? null,
       resort: resort.data
         ? {

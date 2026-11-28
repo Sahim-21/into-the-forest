@@ -215,6 +215,61 @@ export type Database = {
           },
         ];
       };
+      booking_tariffs: {
+        Row: {
+          amount_paise: number;
+          booking_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          line_no: number;
+          pax: number;
+          stay_type_id: number;
+          stay_type_name: string;
+          tariff_per_person_paise: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_paise: number;
+          booking_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          line_no: number;
+          pax: number;
+          stay_type_id: number;
+          stay_type_name: string;
+          tariff_per_person_paise: number;
+        };
+        Update: {
+          amount_paise?: number;
+          booking_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          line_no?: number;
+          pax?: number;
+          stay_type_id?: number;
+          stay_type_name?: string;
+          tariff_per_person_paise?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_tariffs_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_tariffs_stay_type_id_fkey";
+            columns: ["stay_type_id"];
+            isOneToOne: false;
+            referencedRelation: "stay_types";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       bookings: {
         Row: {
           amount_due_paise: number | null;
@@ -257,6 +312,7 @@ export type Database = {
           status: Database["public"]["Enums"]["booking_status"];
           stay_type_id: number;
           stay_type_name: string;
+          tariff_lines: number;
           tariff_per_person_paise: number;
           total_amount_paise: number | null;
           updated_at: string;
@@ -305,6 +361,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["booking_status"];
           stay_type_id: number;
           stay_type_name: string;
+          tariff_lines?: number;
           tariff_per_person_paise: number;
           total_amount_paise?: never;
           updated_at?: string;
@@ -352,6 +409,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["booking_status"];
           stay_type_id?: number;
           stay_type_name?: string;
+          tariff_lines?: number;
           tariff_per_person_paise?: number;
           total_amount_paise?: never;
           updated_at?: string;
@@ -1846,6 +1904,21 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_with_refund: {
+        Args: {
+          p_charge: number;
+          p_charge_change_reason: string;
+          p_date: string;
+          p_expected_version: number;
+          p_id: string;
+          p_idem: string;
+          p_kind: Database["public"]["Enums"]["booking_status"];
+          p_plan: Json;
+          p_reason: string;
+          p_refund: Json;
+        };
+        Returns: Json;
+      };
       change_cancellation_charge: {
         Args: {
           p_charge: number;
@@ -1889,6 +1962,10 @@ export type Database = {
         Returns: undefined;
       };
       create_booking: {
+        Args: { p_idem: string; p_payload: Json; p_plan: Json };
+        Returns: Json;
+      };
+      create_booking_lines: {
         Args: { p_idem: string; p_payload: Json; p_plan: Json };
         Returns: Json;
       };
@@ -2208,9 +2285,17 @@ export type Database = {
         Args: { p_action: string; p_actor: string; p_target: string };
         Returns: undefined;
       };
+      record_payment: {
+        Args: { p_files: Json; p_idem: string; p_payload: Json };
+        Returns: Json;
+      };
       record_reauth_failure: {
         Args: { p_action: string; p_actor: string; p_target: string };
         Returns: undefined;
+      };
+      record_refund: {
+        Args: { p_files: Json; p_idem: string; p_payload: Json };
+        Returns: Json;
       };
       recover_owner_account: {
         Args: { p_reason: string; p_target: string };

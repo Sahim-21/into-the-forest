@@ -160,11 +160,10 @@ describe("proof rule: UPI / Card / Cheque need a screenshot, Cash / Other do not
       ),
     );
 
-  it("PAY-01/02/03: UPI, card and cheque without a file are refused at commit; cash and other are fine", async () => {
+  it("PAY-01/02/03: a cheque without a file is refused at commit; every other method is fine", async () => {
     const b = await createBooking(w);
-    for (const m of ["upi", "card", "cheque"])
-      await expectDbError(bare(b, m), "PROOF_REQUIRED");
-    for (const m of ["cash", "other"]) await bare(b, m);
+    await expectDbError(bare(b, "cheque"), "PROOF_REQUIRED");
+    for (const m of ["cash", "other", "upi", "card"]) await bare(b, m);
   });
 
   it("with a file it is accepted", async () => {
@@ -172,9 +171,9 @@ describe("proof rule: UPI / Card / Cheque need a screenshot, Cash / Other do not
     await addPayment(w, b, { method: "upi", withProof: true });
   });
 
-  it("PAY-04: the only file of a UPI payment cannot be hidden; one of two can", async () => {
+  it("PAY-04: the only file of a cheque payment cannot be hidden; one of two can", async () => {
     const b = await createBooking(w);
-    const id = await addPayment(w, b, { method: "upi", withProof: true });
+    const id = await addPayment(w, b, { method: "cheque", withProof: true });
     const [{ pid }] = await q<{ pid: string }>(
       `select id as pid from public.proofs where payment_id = $1`,
       [id],
@@ -552,12 +551,12 @@ describe("refunds (REF-*, Q7, Q7b, Q12, D1)", () => {
     await expectDbError(addRefund(w, b, { amount: 1000 }), "REFUND_TOO_LARGE");
   });
 
-  it("REF-06: UPI / card / cheque refunds need a screenshot; cash does not (D3)", async () => {
+  it("REF-06: a cheque refund needs a screenshot; cash does not (D3)", async () => {
     const b = await bookingWithApproved();
     await expectDbError(
       tx(w.owner, () =>
         q(
-          `insert into public.refunds (booking_id, amount_paise, method, refund_date, reason, idempotency_key) values ($1, 1000, 'upi', public.today_ist(), 'x', $2)`,
+          `insert into public.refunds (booking_id, amount_paise, method, refund_date, reason, idempotency_key) values ($1, 1000, 'cheque', public.today_ist(), 'x', $2)`,
           [b.id, uid()],
         ),
       ),

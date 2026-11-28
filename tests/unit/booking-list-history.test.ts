@@ -298,7 +298,7 @@ describe("booking history in plain English (HIS-U1..)", () => {
     );
     expect(
       say(ev({ changed_fields: ["check_in_at", "check_out_at", "nights"] })),
-    ).toBe("Ramesh Kumar changed the check-in, the check-out and the nights.");
+    ).toBe("Ramesh Kumar changed the check-in, the check-out and the days.");
     expect(
       say(ev({ changed_fields: ["base_amount_paise", "co_mode"] })),
     ).toBeNull(); // only internal columns
@@ -358,9 +358,7 @@ describe("booking history in plain English (HIS-U1..)", () => {
           new_data: { amount_paise: 200000 },
         }),
       ),
-    ).toBe(
-      "Ramesh Kumar added a payment of ₹2,000. It is waiting for approval.",
-    );
+    ).toBe("Ramesh Kumar added a payment of ₹2,000.");
     expect(
       say(
         ev({
@@ -369,7 +367,7 @@ describe("booking history in plain English (HIS-U1..)", () => {
           new_data: { amount_paise: 200000, status: "approved" },
         }),
       ),
-    ).toBe("Ramesh Kumar approved the payment of ₹2,000.");
+    ).toBeNull(); // counted when added: not listed again
     expect(
       say(
         ev({

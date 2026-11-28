@@ -65,34 +65,29 @@ describe("the page content (PM-02..)", () => {
       "1 Mar 2026, 11:59 PM IST",
     );
   });
-  it("PM-03: guest, C/O, stay: PAX, nights, IST dates and times (12-hour)", () => {
+  it("PM-03: guest (no C/O), stay: PAX, nights, IST dates (no times for the stay)", () => {
     const m = model();
     expect(pairs(m.guestBlock)).toEqual({
       Guest: "Asha Verma",
       Mobile: "9876543210",
       "People (PAX)": "2",
-      "C/O": "Direct",
     });
     expect(pairs(m.stayBlock)).toEqual({
       "Stay type": "Resort Stay",
       "Booking date": "4 Nov 2026",
-      "Check-in": "15 Nov 2026, 2:00 PM",
-      "Check-out": "16 Nov 2026, 11:00 AM",
-      Nights: "1",
+      "Check-in": "15 Nov 2026",
+      "Check-out": "16 Nov 2026",
+      Days: "1",
     });
-    expect(
-      pairs(
-        model(
-          sample({
-            booking: {
-              ...sample().booking,
-              co_category: "Agent",
-              co_name: "Test Agent",
-            },
-          }),
-        ).guestBlock,
-      )["C/O"],
-    ).toBe("Agent – Test Agent");
+    // a booking that has a source recorded still prints no C/O line
+    const withSource = sample({
+      booking: {
+        ...sample().booking,
+        co_category: "Agent",
+        co_name: "Test Agent",
+      },
+    });
+    expect(JSON.stringify(model(withSource))).not.toContain("Test Agent");
   });
   it("PM-04: times at the edges of the day", () => {
     expect(istText("2026-11-15T00:30")).toBe("15 Nov 2026, 12:30 AM");
@@ -131,7 +126,7 @@ describe("the page content (PM-02..)", () => {
     };
     const m = model(sample({ booking: b }));
     const p = pairs(m.amountBlock);
-    expect(p["Base amount (2 × ₹2,500 × 3 nights)"]).toBe("₹5,000");
+    expect(p["Base amount (2 × ₹2,500 × 3 days)"]).toBe("₹5,000");
     expect(p["Extra charges"]).toBe("₹500");
     expect(
       Object.keys(p).some((k) => k.startsWith("Final amount changed")),
@@ -139,7 +134,7 @@ describe("the page content (PM-02..)", () => {
     expect(m.remarks).toBeNull();
     expect(
       pairs(model(sample({ booking: { ...b, nights: 1 } })).amountBlock)[
-        "Base amount (2 × ₹2,500 × 1 night)"
+        "Base amount (2 × ₹2,500 × 1 day)"
       ],
     ).toBe("₹5,000");
     expect(
@@ -184,25 +179,19 @@ describe("plan, payments, refunds (PM-08..)", () => {
     expect(model(sample({ plan: [] })).plan.rows).toEqual([]);
     expect(model().plan.empty).toBe("No payment plan rows.");
   });
-  it("PM-09: payments: amount, method and app, date, status in words, the Self-approved mark only on approved items", () => {
+  it("PM-09: payments: amount, method and app, date, status in words, no Self-approved mark (there is no approval step)", () => {
     const rows = model().payments.rows;
     expect(rows).toEqual([
-      ["AAA-2026-000001-P1", "₹1,000", "Cash", "6 Nov 2026", "Approved"],
+      ["AAA-2026-000001-P1", "₹1,000", "Cash", "6 Nov 2026", "Recorded"],
       [
         "AAA-2026-000001-P2",
         "₹2,000",
         "UPI · PhonePe",
         "7 Nov 2026",
-        "Waiting for Approval",
+        "Not counted yet",
       ],
       ["AAA-2026-000001-P3", "₹500", "Cash", "8 Nov 2026", "Rejected"],
-      [
-        "AAA-2026-000001-P4",
-        "₹300",
-        "Cash",
-        "9 Nov 2026",
-        "Approved · Self-approved",
-      ],
+      ["AAA-2026-000001-P4", "₹300", "Cash", "9 Nov 2026", "Recorded"],
     ]);
     const d = sample();
     d.payments = [
@@ -231,13 +220,13 @@ describe("plan, payments, refunds (PM-08..)", () => {
       },
     ];
     expect(model(d).refunds.rows).toEqual([
-      ["AAA-2026-000001-R1", "₹100", "Cheque", "11 Nov 2026", "Approved"],
+      ["AAA-2026-000001-R1", "₹100", "Cheque", "11 Nov 2026", "Recorded"],
     ]);
     expect(model().payments.empty).toBe("No payments yet.");
   });
-  it("PM-11: correction files: 'Added after approval', the date, the person, the record and the reason (Q9a)", () => {
+  it("PM-11: correction files: 'Added later', the date, the person, the record and the reason (Q9a)", () => {
     expect(model().corrections).toEqual([
-      "Added after approval on 10 Nov 2026 by Test Manager Two (AAA-2026-000001-P1): Receipt found later",
+      "Added later on 10 Nov 2026 by Test Manager Two (AAA-2026-000001-P1): Receipt found later",
     ]);
     const d = sample();
     d.corrections = [
@@ -250,9 +239,7 @@ describe("plan, payments, refunds (PM-08..)", () => {
         reason: null,
       },
     ];
-    expect(model(d).corrections[0]).toBe(
-      "Added after approval on 10 Nov 2026 by —: —",
-    );
+    expect(model(d).corrections[0]).toBe("Added later on 10 Nov 2026 by —: —");
     expect(model(sample({ corrections: [] })).corrections).toEqual([]);
   });
 });
@@ -314,17 +301,17 @@ describe("cancelled bookings and totals (PM-12..)", () => {
   it("PM-14: totals are the database's figures, in the documented order and words; Extra Payment, Refund due and waiting refunds only when there are some", () => {
     expect(model().totals.map((t) => t.label)).toEqual([
       "Amount Due",
-      "Total Collection (Approved)",
-      "Waiting for Approval",
-      "Refunds (Approved)",
+      "Total Collection",
+      "Not counted yet",
+      "Refunds",
       "Net Collection",
       "Pending Amount",
     ]);
     expect(pairs(model().totals)).toMatchObject({
       "Amount Due": "₹5,000",
-      "Total Collection (Approved)": "₹1,300",
-      "Waiting for Approval": "₹2,000",
-      "Refunds (Approved)": "₹0",
+      "Total Collection": "₹1,300",
+      "Not counted yet": "₹2,000",
+      Refunds: "₹0",
       "Net Collection": "₹1,300",
       "Pending Amount": "₹1,700",
     });
@@ -340,14 +327,14 @@ describe("cancelled bookings and totals (PM-12..)", () => {
       expect.arrayContaining([
         "Extra Payment",
         "Refund due",
-        "Refunds waiting for approval (not counted above)",
+        "Refunds not counted above",
       ]),
     );
     expect(pairs(model(d).totals)["Extra Payment"]).toBe("₹200");
   });
   it("PM-15: the footer is the documented disclaimer, word for word", () => {
     expect(model().footer).toBe(
-      "Internal booking and payment statement. This is not a tax invoice. Amounts marked 'Waiting for Approval' are not yet verified.",
+      "Internal booking and payment statement. This is not a tax invoice.",
     );
     expect(DISCLAIMER).toBe(model().footer);
   });

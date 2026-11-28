@@ -15,14 +15,13 @@ import { PlanChangeSection } from "@/components/app/bookings/plan-change";
 import {
   createBookingAction,
   findGuestsAction,
-  quickAddCoEntryAction,
   updateBookingAction,
   type GuestSuggestion,
 } from "@/lib/bookings/actions";
 import {
   checkPlan,
   nightsOf,
-  nightsText,
+  daysText,
   previewAmounts,
   suggestDueDates,
   validateBooking,
@@ -30,6 +29,7 @@ import {
   type FormErrors,
   type PlanRowInput,
 } from "@/lib/bookings/form";
+import { timesForDates } from "@/lib/bookings/new-booking";
 import type { EditPlanCheck } from "@/lib/bookings/plan";
 import type { FormOptions } from "@/lib/bookings/data";
 import { formatPaise } from "@/lib/money";
@@ -47,13 +47,6 @@ export interface EditInfo {
 }
 
 const field = "min-h-11";
-const toggle = (on: boolean) =>
-  cn(
-    "min-h-12 rounded-xl border-2 px-4 py-2 text-base font-medium transition-colors",
-    on
-      ? "border-primary bg-primary text-primary-foreground"
-      : "border-input bg-background hover:bg-muted",
-  );
 
 function Err({ id, text }: { id: string; text?: string }) {
   return text ? (
@@ -84,21 +77,14 @@ export function BookingForm({
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [idemKey] = useState(() => crypto.randomUUID());
-  const [categories, setCategories] = useState(options.categories);
-  const [pickerKey, setPickerKey] = useState(0);
   const [suggestions, setSuggestions] = useState<GuestSuggestion[]>([]);
   const [editCheck, setEditCheck] = useState<EditPlanCheck | null>(null);
   const [movePaise, setMovePaise] = useState(0);
-  const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [addMessage, setAddMessage] = useState<string | null>(null);
 
   const set = (patch: Partial<BookingFormValues>) =>
     setV((x) => ({ ...x, ...patch }));
   const amounts = useMemo(() => previewAmounts(v), [v]);
   const nights = nightsOf(v.checkInDate, v.checkOutDate);
-  const category =
-    categories.find((c) => String(c.id) === v.coCategoryId) ?? null;
   const amountChanged =
     mode === "edit" &&
     edit &&
@@ -127,38 +113,9 @@ export function BookingForm({
   }, [v.guestMobile, canSuggest]);
   const shownSuggestions = canSuggest ? suggestions : [];
 
-  function chooseCategory(id: number) {
-    set({ coCategoryId: String(id), coEntryId: null, coName: "" });
-    setAdding(false);
-    setPickerKey((k) => k + 1);
-  }
-
-  async function addEntry() {
-    if (!category) return;
-    setAddMessage(null);
-    const r = await quickAddCoEntryAction(category.id, newName, "");
-    if (!r.ok) {
-      setAddMessage(r.message);
-      return;
-    }
-    setCategories((cs) =>
-      cs.map((c) =>
-        c.id === category.id
-          ? {
-              ...c,
-              entries: [
-                ...c.entries,
-                { id: r.id, name: r.name, mobile: null, active: true },
-              ],
-            }
-          : c,
-      ),
-    );
-    set({ coEntryId: r.id });
-    setPickerKey((k) => k + 1);
-    setAdding(false);
-    setNewName("");
-  }
+  /** No time fields: on a saved booking, changed dates also settle the stored times and the daily charge. */
+  const datePatch = (checkInDate: string, checkOutDate: string) =>
+    mode === "edit" ? timesForDates(initial, checkInDate, checkOutDate) : {};
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -193,15 +150,6 @@ export function BookingForm({
     });
   }
 
-  const activeCategories = categories.filter(
-    (c) => c.active || String(c.id) === v.coCategoryId,
-  );
-  const pickerOptions = (category?.entries ?? []).map((x) => ({
-    id: x.id,
-    label: x.name,
-    active: x.active,
-    hint: x.mobile ?? undefined,
-  }));
   const yearMin = edit ? `${edit.bookingYear}-01-01` : undefined;
   const yearMax = edit ? `${edit.bookingYear}-12-31` : undefined;
   const lockedPlan = edit?.locked ?? [];
@@ -358,6 +306,7 @@ export function BookingForm({
                 set({
                   checkInDate: e.target.value,
                   plan: suggestDueDates(v.plan, e.target.value),
+                  ...datePatch(e.target.value, v.checkOutDate),
                 })
               }
               aria-invalid={errors.checkInDate ? true : undefined}
@@ -366,46 +315,30 @@ export function BookingForm({
             <Err id="checkInDate-err" text={errors.checkInDate} />
           </div>
           <div className="grid gap-1">
-            <Label htmlFor="checkInTime">Check-in time</Label>
-            <Input
-              id="checkInTime"
-              type="time"
-              value={v.checkInTime}
-              onChange={(e) => set({ checkInTime: e.target.value })}
-              aria-invalid={errors.checkInTime ? true : undefined}
-              className={field}
-            />
-            <Err id="checkInTime-err" text={errors.checkInTime} />
-          </div>
-          <div className="grid gap-1">
             <Label htmlFor="checkOutDate">Check-out date</Label>
             <Input
               id="checkOutDate"
               type="date"
               value={v.checkOutDate}
               min={v.checkInDate || undefined}
-              onChange={(e) => set({ checkOutDate: e.target.value })}
+              onChange={(e) =>
+                set({
+                  checkOutDate: e.target.value,
+                  ...datePatch(v.checkInDate, e.target.value),
+                })
+              }
               aria-invalid={errors.checkOutDate ? true : undefined}
               className={field}
             />
-            <Err id="checkOutDate-err" text={errors.checkOutDate} />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="checkOutTime">Check-out time</Label>
-            <Input
-              id="checkOutTime"
-              type="time"
-              value={v.checkOutTime}
-              onChange={(e) => set({ checkOutTime: e.target.value })}
-              aria-invalid={errors.checkOutTime ? true : undefined}
-              className={field}
+            <Err
+              id="checkOutDate-err"
+              text={errors.checkOutDate ?? errors.checkOutTime}
             />
-            <Err id="checkOutTime-err" text={errors.checkOutTime} />
           </div>
         </div>
         {nights !== null && nights >= 0 ? (
           <p className="text-sm text-muted-foreground" data-testid="nights">
-            {nightsText(nights)} (worked out from the dates)
+            {daysText(nights)} (worked out from the dates)
           </p>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -583,7 +516,9 @@ export function BookingForm({
             <Err
               id="plan-err"
               text={
-                errors.plan && planCheck?.state === "ok" ? errors.plan : undefined
+                errors.plan && planCheck?.state === "ok"
+                  ? errors.plan
+                  : undefined
               }
             />
             <p className="text-sm text-muted-foreground">
@@ -612,100 +547,9 @@ export function BookingForm({
         ) : null}
       </fieldset>
 
-      {/* 3. C/O */}
-      <fieldset className="grid gap-3">
-        <legend className="text-lg font-semibold">
-          3. Who brought this booking (C/O)
-        </legend>
-        <div
-          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-          role="group"
-          aria-label="C/O type"
-        >
-          {activeCategories.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={String(c.id) === v.coCategoryId}
-              className={toggle(String(c.id) === v.coCategoryId)}
-              onClick={() => chooseCategory(c.id)}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-        <Err id="coCategoryId-err" text={errors.coCategoryId} />
-        {category?.nameMode === "listed" ? (
-          <div className="grid gap-2">
-            <OptionPicker
-              key={`${category.id}-${pickerKey}`}
-              name="coEntryId"
-              label={`${category.name} name`}
-              options={pickerOptions}
-              value={v.coEntryId}
-              onChange={(id) => set({ coEntryId: id ? String(id) : null })}
-              placeholder="Type to search"
-            />
-            {!adding ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={cn(field, "justify-self-start")}
-                onClick={() => setAdding(true)}
-              >
-                + Add a new {category.name.toLowerCase()}
-              </Button>
-            ) : (
-              <div className="grid gap-2 rounded-lg border p-3">
-                <Label htmlFor="newCoName">
-                  New {category.name.toLowerCase()} name
-                </Label>
-                <Input
-                  id="newCoName"
-                  value={newName}
-                  maxLength={120}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className={field}
-                />
-                {addMessage ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {addMessage}
-                  </p>
-                ) : null}
-                <div className="flex gap-2">
-                  <Button type="button" className={field} onClick={addEntry}>
-                    Add
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={field}
-                    onClick={() => setAdding(false)}
-                  >
-                    Not now
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : null}
-        {category?.nameMode === "typed" ? (
-          <div className="grid gap-1">
-            <Label htmlFor="coName">Person / source name</Label>
-            <Input
-              id="coName"
-              value={v.coName}
-              maxLength={120}
-              onChange={(e) => set({ coName: e.target.value })}
-              className={field}
-            />
-          </div>
-        ) : null}
-      </fieldset>
-
-      {/* 4. Remarks */}
+      {/* 3. Remarks */}
       <fieldset className="grid gap-2">
-        <legend className="text-lg font-semibold">4. Remarks</legend>
+        <legend className="text-lg font-semibold">3. Remarks</legend>
         <Textarea
           id="remarks"
           aria-label="Remarks"

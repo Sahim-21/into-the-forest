@@ -89,16 +89,19 @@ export default function CollectionChart({
             <Legend />
             <Bar
               dataKey="approved"
-              name="Approved"
+              name="Received"
               stackId="a"
               fill="var(--money-approved)"
             />
-            <Bar
-              dataKey="waiting"
-              name="Waiting for Approval"
-              stackId="a"
-              fill="var(--money-waiting)"
-            />
+            {/* only older records can still be waiting */}
+            {data.some((d) => d.waiting > 0) ? (
+              <Bar
+                dataKey="waiting"
+                name="Not counted yet"
+                stackId="a"
+                fill="var(--money-waiting)"
+              />
+            ) : null}
             <Line
               dataKey="expected"
               name="Expected"
@@ -121,8 +124,10 @@ export default function CollectionChart({
                 <th className="py-1 text-left font-medium">
                   {grain === "day" ? "Day" : "Month"}
                 </th>
-                <th className="font-medium">Approved</th>
-                <th className="font-medium">Waiting</th>
+                <th className="font-medium">Received</th>
+                {points.some((p) => p.waitingPaise > 0) ? (
+                  <th className="font-medium">Not counted yet</th>
+                ) : null}
                 <th className="font-medium">Expected</th>
               </tr>
             </thead>
@@ -135,7 +140,9 @@ export default function CollectionChart({
                       : label(p.start, grain)}
                   </td>
                   <td>{formatPaise(p.totalCollectionPaise)}</td>
-                  <td>{formatPaise(p.waitingPaise)}</td>
+                  {points.some((x) => x.waitingPaise > 0) ? (
+                    <td>{formatPaise(p.waitingPaise)}</td>
+                  ) : null}
                   <td>{formatPaise(p.expectedPaise)}</td>
                 </tr>
               ))}

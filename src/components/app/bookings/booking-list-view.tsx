@@ -5,7 +5,7 @@ import { DateText } from "@/components/app/date-text";
 import { Money } from "@/components/app/money";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { AdjustedTag } from "@/components/app/status-badge";
-import type { BookingRow, FormOptions, Loaded } from "@/lib/bookings/data";
+import type { BookingRow, Loaded } from "@/lib/bookings/data";
 import {
   DATE_TYPES,
   DATE_TYPE_LABELS,
@@ -18,19 +18,41 @@ import {
   pageCount,
   type BookingFilter,
 } from "@/lib/bookings/list";
+import {
+  LIST_RANGES,
+  LIST_RANGE_LABELS,
+  rangedHref,
+  type ListRange,
+} from "@/lib/bookings/range";
+import { formatDisplayDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 const input =
   "min-h-11 w-full rounded-lg border bg-background px-2 text-base sm:text-sm";
 
+/** How many filters are on in the Filters box. The date range has its own bar, so it is not counted there. */
+const otherFilters = (f: BookingFilter) =>
+  activeFilterCount({ ...f, from: null, to: null });
+
+/** "check-in 1 Nov 2026 to 30 Nov 2026", or "all dates". */
+function periodWords(f: BookingFilter): string {
+  if (!f.from && !f.to) return "all dates";
+  const what = DATE_TYPE_LABELS[f.dateType].toLowerCase().replace(" date", "");
+  const from = f.from ? `from ${formatDisplayDate(f.from)} ` : "up to ";
+  const to = f.to
+    ? `${f.from ? "to " : ""}${formatDisplayDate(f.to)}`
+    : "onwards";
+  return `${what} ${from}${to}`;
+}
+
 export function FilterForm({
   f,
-  options,
+  range = f.from || f.to ? "custom" : "all",
 }: {
   f: BookingFilter;
-  options: FormOptions | null;
+  range?: ListRange;
 }) {
-  const n = activeFilterCount(f);
+  const n = otherFilters(f);
   return (
     <form
       action="/bookings"
@@ -47,7 +69,7 @@ export function FilterForm({
             id="q"
             name="q"
             defaultValue={f.q}
-            placeholder="Booking ID, name, mobile or C/O name"
+            placeholder="Booking ID, name or mobile"
             maxLength={100}
             className={input}
           />
@@ -57,6 +79,74 @@ export function FilterForm({
           className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
         >
           Search
+        </button>
+      </div>
+      <div className="range-bar flex flex-wrap items-end gap-3 rounded-xl border p-3">
+        <div className="grid w-40 gap-1">
+          <label htmlFor="range" className="text-sm font-medium">
+            Show
+          </label>
+          <select
+            id="range"
+            name="range"
+            defaultValue={range}
+            className={input}
+          >
+            {LIST_RANGES.map((r) => (
+              <option key={r} value={r}>
+                {LIST_RANGE_LABELS[r]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="grid w-40 gap-1">
+          <label htmlFor="dateType" className="text-sm font-medium">
+            By
+          </label>
+          <select
+            id="dateType"
+            name="dateType"
+            defaultValue={f.dateType}
+            className={input}
+          >
+            {DATE_TYPES.map((d) => (
+              <option key={d} value={d}>
+                {DATE_TYPE_LABELS[d]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="range-custom flex flex-wrap items-end gap-3">
+          <div className="grid gap-1">
+            <label htmlFor="from" className="text-sm font-medium">
+              From
+            </label>
+            <input
+              id="from"
+              name="from"
+              type="date"
+              defaultValue={f.from ?? ""}
+              className={input}
+            />
+          </div>
+          <div className="grid gap-1">
+            <label htmlFor="to" className="text-sm font-medium">
+              To
+            </label>
+            <input
+              id="to"
+              name="to"
+              type="date"
+              defaultValue={f.to ?? ""}
+              className={input}
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+        >
+          Apply
         </button>
       </div>
       <details className="rounded-lg border p-3" open={n > 0}>
@@ -83,26 +173,6 @@ export function FilterForm({
             </select>
           </div>
           <div className="grid gap-1">
-            <label htmlFor="co" className="text-sm font-medium">
-              C/O
-            </label>
-            <select
-              id="co"
-              name="co"
-              defaultValue={
-                f.coCategory === null ? "all" : String(f.coCategory)
-              }
-              className={input}
-            >
-              <option value="all">All</option>
-              {(options?.categories ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-1">
             <label htmlFor="method" className="text-sm font-medium">
               Pricing method
             </label>
@@ -120,56 +190,12 @@ export function FilterForm({
               ))}
             </select>
           </div>
-          <div className="grid gap-1">
-            <label htmlFor="dateType" className="text-sm font-medium">
-              Dates are
-            </label>
-            <select
-              id="dateType"
-              name="dateType"
-              defaultValue={f.dateType}
-              className={input}
-            >
-              {DATE_TYPES.map((d) => (
-                <option key={d} value={d}>
-                  {DATE_TYPE_LABELS[d]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="grid gap-1">
-              <label htmlFor="from" className="text-sm font-medium">
-                From
-              </label>
-              <input
-                id="from"
-                name="from"
-                type="date"
-                defaultValue={f.from ?? ""}
-                className={input}
-              />
-            </div>
-            <div className="grid gap-1">
-              <label htmlFor="to" className="text-sm font-medium">
-                To
-              </label>
-              <input
-                id="to"
-                name="to"
-                type="date"
-                defaultValue={f.to ?? ""}
-                className={input}
-              />
-            </div>
-          </div>
         </div>
         <fieldset className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
           <legend className="sr-only">Show only</legend>
           {(
             [
               ["pending", "Has Pending", f.hasPending],
-              ["waiting", "Has Waiting", f.hasWaiting],
               ["refund", "Refund due", f.refundDue],
               ["adjusted", "Adjusted", f.adjusted],
             ] as const
@@ -208,11 +234,9 @@ export function FilterForm({
   );
 }
 
-export function BookingTable({
-  rows,
-}: {
-  rows: BookingRow[];
-}) {
+export function BookingTable({ rows }: { rows: BookingRow[] }) {
+  // only very old records can hold money that is not counted yet
+  const anyWaiting = rows.some((r) => r.waitingP > 0);
   return (
     <>
       <div
@@ -241,11 +265,13 @@ export function BookingTable({
                 Amount Due
               </th>
               <th scope="col" className="font-medium">
-                Approved
+                Received
               </th>
-              <th scope="col" className="font-medium">
-                Waiting
-              </th>
+              {anyWaiting ? (
+                <th scope="col" className="font-medium">
+                  Not counted yet
+                </th>
+              ) : null}
               <th scope="col" className="font-medium">
                 Pending
               </th>
@@ -283,9 +309,11 @@ export function BookingTable({
                 <td>
                   <Money paise={r.approvedP} tone="approved" />
                 </td>
-                <td>
-                  <Money paise={r.waitingP} tone="waiting" />
-                </td>
+                {anyWaiting ? (
+                  <td>
+                    <Money paise={r.waitingP} tone="waiting" />
+                  </td>
+                ) : null}
                 <td>
                   <Money paise={r.pendingP} tone="pending" />
                 </td>
@@ -313,8 +341,7 @@ export function BookingTable({
               {r.guestName} · {r.guestMobile}
             </p>
             <p className="text-sm text-muted-foreground">
-              Check-in{" "}
-              <DateText value={r.checkInAt} /> · {r.pax}{" "}
+              Check-in <DateText value={r.checkInAt} /> · {r.pax}{" "}
               {r.pax === 1 ? "person" : "people"}
               {r.adjusted ? (
                 <>
@@ -328,14 +355,18 @@ export function BookingTable({
               <dd className="text-right">
                 <Money paise={r.dueP} />
               </dd>
-              <dt className="text-muted-foreground">Approved</dt>
+              <dt className="text-muted-foreground">Received</dt>
               <dd className="text-right">
                 <Money paise={r.approvedP} tone="approved" />
               </dd>
-              <dt className="text-muted-foreground">Waiting</dt>
-              <dd className="text-right">
-                <Money paise={r.waitingP} tone="waiting" />
-              </dd>
+              {r.waitingP > 0 ? (
+                <>
+                  <dt className="text-muted-foreground">Not counted yet</dt>
+                  <dd className="text-right">
+                    <Money paise={r.waitingP} tone="waiting" />
+                  </dd>
+                </>
+              ) : null}
               <dt className="text-muted-foreground">Pending</dt>
               <dd className="text-right">
                 <Money paise={r.pendingP} tone="pending" />
@@ -348,14 +379,24 @@ export function BookingTable({
   );
 }
 
-export function Pager({ f, total }: { f: BookingFilter; total: number }) {
+export function Pager({
+  f,
+  total,
+  range,
+}: {
+  f: BookingFilter;
+  total: number;
+  range?: ListRange;
+}) {
+  const href = (page: number) =>
+    range ? rangedHref(f, range, { page }) : listHref(f, { page });
   const pages = pageCount(total);
   if (pages <= 1) return null;
   return (
     <nav aria-label="Pages" className="flex items-center justify-between gap-3">
       {f.page > 1 ? (
         <Link
-          href={listHref(f, { page: f.page - 1 })}
+          href={href(f.page - 1)}
           className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
         >
           Previous
@@ -368,7 +409,7 @@ export function Pager({ f, total }: { f: BookingFilter; total: number }) {
       </span>
       {f.page < pages ? (
         <Link
-          href={listHref(f, { page: f.page + 1 })}
+          href={href(f.page + 1)}
           className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
         >
           Next
@@ -383,11 +424,11 @@ export function Pager({ f, total }: { f: BookingFilter; total: number }) {
 export function BookingListView({
   f,
   list,
-  options,
+  range,
 }: {
   f: BookingFilter;
   list: Loaded<{ rows: BookingRow[]; total: number }>;
-  options: FormOptions | null;
+  range?: ListRange;
 }) {
   return (
     <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
@@ -405,14 +446,14 @@ export function BookingListView({
           {f.problem}
         </p>
       ) : null}
-      <FilterForm f={f} options={options} />
+      <FilterForm f={f} range={range} />
       {!list.ok ? (
         <ErrorState
           title="The bookings could not be loaded"
-          retryHref={listHref(f)}
+          retryHref={range ? rangedHref(f, range) : listHref(f)}
         />
       ) : list.data.rows.length === 0 ? (
-        activeFilterCount(f) > 0 || f.q ? (
+        otherFilters(f) > 0 || f.q ? (
           <EmptyState
             title="No bookings match"
             action={
@@ -428,6 +469,23 @@ export function BookingListView({
             }
           >
             Try a shorter search or fewer filters.
+          </EmptyState>
+        ) : f.from || f.to ? (
+          <EmptyState
+            title="No bookings in these dates"
+            action={
+              <Link
+                href="/bookings?range=all"
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "min-h-11",
+                )}
+              >
+                Show all dates
+              </Link>
+            }
+          >
+            Nothing for {periodWords(f)}.
           </EmptyState>
         ) : (
           <EmptyState
@@ -448,9 +506,11 @@ export function BookingListView({
         <>
           <p className="text-sm text-muted-foreground" data-testid="count">
             {list.data.total} {list.data.total === 1 ? "booking" : "bookings"}
+            {" · "}
+            {periodWords(f)}
           </p>
           <BookingTable rows={list.data.rows} />
-          <Pager f={f} total={list.data.total} />
+          <Pager f={f} total={list.data.total} range={range} />
         </>
       )}
     </main>

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { BookingForm } from "@/components/app/bookings/booking-form";
+import { NewBookingForm } from "@/components/app/bookings/new-booking-form";
 import { ErrorState } from "@/components/app/states";
 import { requireUser } from "@/lib/auth/session";
 import { loadFormOptions } from "@/lib/bookings/data";
 import { emptyForm } from "@/lib/bookings/form";
+import { defaultSourceId } from "@/lib/bookings/new-booking";
 import { isIsoDate, todayIst } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,9 +21,6 @@ export default async function NewBookingPage({
   const sp = await searchParams;
   const options = await loadFormOptions();
   const initial = emptyForm(todayIst());
-  // The pricing-method choice was removed from the form: every new booking is priced
-  // flat (tariff x people), with no automatic per-night multiplier.
-  initial.pricingMethod = "per_person_per_stay";
   // "New booking for this guest" from a guest page
   const guestParam = Array.isArray(sp.guest) ? sp.guest[0] : sp.guest;
   if (
@@ -52,19 +49,16 @@ export default async function NewBookingPage({
     initial.checkInDate = checkinParam;
   // Single resort: auto-select the only active resort so the form never shows a resort picker
   if (options.ok && options.data.resorts.length > 0) {
-    const active = options.data.resorts.find((r) => r.active) ?? options.data.resorts[0];
+    const active =
+      options.data.resorts.find((r) => r.active) ?? options.data.resorts[0];
     initial.resortId = active.id;
   }
+  if (options.ok)
+    initial.coCategoryId = defaultSourceId(options.data.categories);
   return (
-    <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
-      <div>
-        <Link href="/bookings" className="text-sm underline underline-offset-4">
-          All bookings
-        </Link>
-        <h1 className="mt-2 text-2xl font-semibold">Add Booking</h1>
-      </div>
+    <main data-compact className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
       {options.ok ? (
-        <BookingForm mode="create" options={options.data} initial={initial} />
+        <NewBookingForm options={options.data} initial={initial} />
       ) : (
         <ErrorState
           title="The form could not be loaded"

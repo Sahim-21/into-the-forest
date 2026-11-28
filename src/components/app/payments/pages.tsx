@@ -7,11 +7,8 @@ import {
   type MoneyBookingInfo,
 } from "@/components/app/payments/money-form";
 import {
-  MoneyDetailBody,
   MoneyDetailView,
   MoneyListView,
-  MoneyPager,
-  MoneyTable,
 } from "@/components/app/payments/money-views";
 import { requireUser } from "@/lib/auth/session";
 import { todayIst } from "@/lib/dates";
@@ -22,9 +19,12 @@ import {
   loadMoneyList,
   loadPeople,
   loadProviderChoices,
-  loadWaitingCounts,
 } from "@/lib/payments/data";
-import { emptyMoneyForm, type MoneyFormValues } from "@/lib/payments/form";
+import {
+  METHODS,
+  emptyMoneyForm,
+  type MoneyFormValues,
+} from "@/lib/payments/form";
 import { parseMoneyFilter } from "@/lib/payments/list";
 import type { Kind } from "@/lib/payments/rules";
 import { paiseText } from "@/lib/bookings/form";
@@ -45,12 +45,7 @@ export async function ListPage({ kind, sp }: { kind: Kind; sp: SP }) {
     loadProviderChoices(),
   ]);
   return (
-    <MoneyListView
-      f={f}
-      list={list}
-      people={people}
-      providers={providers}
-    />
+    <MoneyListView f={f} list={list} people={people} providers={providers} />
   );
 }
 
@@ -84,10 +79,20 @@ export async function NewPage({ kind, sp }: { kind: Kind; sp: SP }) {
     <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
       <div>
         <Link
-          href={path(kind)}
+          href={
+            kind === "refund"
+              ? path(kind)
+              : bookingId
+                ? `/bookings/${bookingId}?tab=payments`
+                : "/bookings"
+          }
           className="text-sm underline underline-offset-4"
         >
-          All {kind === "payment" ? "payments" : "refunds"}
+          {kind === "refund"
+            ? "All refunds"
+            : bookingId
+              ? "Back to the booking"
+              : "All bookings"}
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {kind === "payment" ? "Add Payment" : "Add Refund"}
@@ -123,13 +128,29 @@ export async function NewPage({ kind, sp }: { kind: Kind; sp: SP }) {
       />,
     );
   if (!b.data) notFound();
+  const initial = emptyMoneyForm(b.data.id);
+  if (kind === "refund") {
+    // the refund agreed on the cancel screen (anything unexpected is ignored)
+    const amount = first(sp.amount) ?? "";
+    if (/^\d{1,12}(\.\d{1,2})?$/.test(amount)) {
+      initial.amount = amount;
+      initial.reason = "Booking cancelled";
+    }
+  }
+  if (kind === "payment") {
+    // the advance and payment type chosen on Add Booking (anything unexpected is ignored)
+    const amount = first(sp.amount) ?? "";
+    if (/^\d{1,12}(\.\d{1,2})?$/.test(amount)) initial.amount = amount;
+    const method = METHODS.find((m) => m === first(sp.method));
+    if (method) initial.method = method;
+  }
   return shell(
     <MoneyForm
       kind={kind}
       mode="create"
       booking={bookingInfo(b.data)}
       providers={providers}
-      initial={emptyMoneyForm(b.data.id)}
+      initial={initial}
       today={todayIst()}
     />,
   );
@@ -237,118 +258,6 @@ export async function EditPage({ kind, id }: { kind: Kind; id: string }) {
         today={todayIst()}
         edit={{ id: item.id, version: item.version }}
       />
-    </main>
-  );
-}
-
-/** Waiting for Approval: Payments | Refunds, oldest first, with the review panel beside the list (UI spec 3.9). */
-export async function ApprovalsPage({ sp }: { sp: SP }) {
-  const user = await requireUser();
-  const kind: Kind = first(sp.tab) === "refunds" ? "refund" : "payment";
-  const f = parseMoneyFilter(kind, sp, { queue: true });
-  const [list, counts] = await Promise.all([
-    loadMoneyList(f),
-    loadWaitingCounts(),
-  ]);
-  const tabHref = (k: Kind, id?: string) =>
-    `/approvals?tab=${k === "payment" ? "payments" : "refunds"}${id ? `&id=${id}` : ""}`;
-  const rows = list.ok ? list.data.rows : [];
-  const wanted = first(sp.id);
-  const selected = rows.find((r) => r.id === wanted) ?? rows[0] ?? null;
-  const detail = selected ? await loadMoneyDetail(kind, selected.id) : null;
-  const idx = selected ? rows.findIndex((r) => r.id === selected.id) : -1;
-  const next = idx >= 0 ? (rows[idx + 1] ?? rows[idx - 1] ?? null) : null;
-  const nextHref = next ? tabHref(kind, next.id) : tabHref(kind);
-  const tab = (k: Kind, label: string, n: number | undefined) => (
-    <Link
-      key={k}
-      href={tabHref(k)}
-      aria-current={k === kind ? "page" : undefined}
-      className={cn(
-        "min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm font-medium",
-        k === kind
-          ? "border-primary"
-          : "border-transparent text-muted-foreground",
-      )}
-    >
-      {label}
-      {n !== undefined ? ` (${n})` : ""}
-    </Link>
-  );
-  return (
-    <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
-      <h1 className="text-2xl font-semibold">Waiting for Approval</h1>
-      <nav
-        aria-label="Waiting lists"
-        className="flex gap-1 overflow-x-auto border-b"
-      >
-        {tab("payment", "Payments", counts?.payments)}
-        {tab("refund", "Refunds", counts?.refunds)}
-      </nav>
-      {f.problem ? (
-        <p
-          role="status"
-          className="rounded-lg border border-waiting/40 bg-waiting-soft p-3 text-sm"
-        >
-          {f.problem}
-        </p>
-      ) : null}
-      {!list.ok ? (
-        <ErrorState
-          title="The waiting list could not be loaded"
-          retryHref={tabHref(kind)}
-        />
-      ) : rows.length === 0 ? (
-        <EmptyState title="Nothing is waiting">
-          Everything has been decided. New{" "}
-          {kind === "payment" ? "payments" : "refunds"} will appear here, oldest
-          first.
-        </EmptyState>
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <section
-            aria-label="Waiting list"
-            className="grid content-start gap-3"
-          >
-            <p className="text-sm text-muted-foreground">
-              {list.ok ? list.data.total : 0} waiting, oldest first
-            </p>
-            <MoneyTable
-              kind={kind}
-              rows={rows}
-              hrefBase={(r) => tabHref(kind, r.id)}
-              selectedId={selected?.id}
-            />
-            <MoneyPager
-              f={f}
-              total={list.ok ? list.data.total : 0}
-              path="/approvals"
-            />
-          </section>
-          <section
-            aria-label="Review"
-            className="grid content-start gap-3 rounded-xl border p-3"
-          >
-            {detail && detail.ok && detail.data ? (
-              <>
-                <h2 className="text-lg font-semibold">
-                  Review {detail.data.item.code}
-                </h2>
-                <MoneyDetailBody
-                  d={detail.data}
-                  me={user.id}
-                  nextHref={nextHref}
-                />
-              </>
-            ) : (
-              <ErrorState
-                title="This item could not be loaded"
-                retryHref={tabHref(kind, selected?.id)}
-              />
-            )}
-          </section>
-        </div>
-      )}
     </main>
   );
 }

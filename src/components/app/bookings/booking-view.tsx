@@ -14,7 +14,8 @@ import { BookingActions } from "@/components/app/bookings/booking-actions";
 import { allocateCoverage } from "@/lib/bookings/coverage";
 import type { BookingDetail } from "@/lib/bookings/data";
 import { METHOD_LABELS, type BookingStatus } from "@/lib/bookings/list";
-import { nightsText } from "@/lib/bookings/form";
+import { daysText } from "@/lib/bookings/form";
+import type { ProviderChoice } from "@/lib/payments/form";
 import { formatPaise } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -65,25 +66,23 @@ function MoneyBox({ d }: { d: BookingDetail }) {
             : undefined,
         )}
         {cell(
-          "Total Collection (Approved)",
+          "Total Collection",
           <Money paise={n(f?.total_collection_paise)} tone="approved" />,
         )}
+        {n(f?.waiting_paise) > 0
+          ? cell(
+              "Not counted yet",
+              <Money paise={n(f?.waiting_paise)} tone="waiting" />,
+            )
+          : null}
         {cell(
-          "Waiting for Approval",
-          <Money paise={n(f?.waiting_paise)} tone="waiting" />,
-        )}
-        {cell(
-          "Refunds (Approved)",
+          "Refunds",
           <Money paise={n(f?.refunds_approved_paise)} tone="refund" />,
         )}
         {cell("Net Collection", <Money paise={n(f?.net_collection_paise)} />)}
         {cell(
           "Pending Amount",
           <Money paise={n(f?.pending_paise)} tone="pending" />,
-        )}
-        {cell(
-          "Verified Remaining",
-          <Money paise={n(f?.verified_remaining_paise)} tone="pending" />,
         )}
         {n(f?.extra_paise) > 0
           ? cell(
@@ -100,8 +99,8 @@ function MoneyBox({ d }: { d: BookingDetail }) {
       </div>
       {n(f?.refunds_waiting_paise) > 0 ? (
         <p className="rounded-lg border border-waiting/40 bg-waiting-soft px-3 py-2 text-sm">
-          Refund {formatPaise(n(f?.refunds_waiting_paise))} waiting for approval
-          · still to record {formatPaise(n(f?.refund_still_to_record_paise))}.
+          Refund {formatPaise(n(f?.refunds_waiting_paise))} not counted yet ·
+          still to record {formatPaise(n(f?.refund_still_to_record_paise))}.
           This does not change the numbers above.
         </p>
       ) : null}
@@ -161,7 +160,7 @@ function PaymentsTab({
           title={kind === "payment" ? "No payments yet" : "No refunds"}
         >
           {kind === "payment"
-            ? "Payments you add will be listed here. They count once they are approved."
+            ? "Payments you add will be listed here."
             : "A refund can be added when the guest has paid more than is due, or after a cancellation."}
         </EmptyState>
       ) : (
@@ -195,22 +194,22 @@ function DetailsTab({ d }: { d: BookingDetail }) {
           )}{" "}
           · {b.guest_mobile}
         </Fact>
-        <Fact label="Stay type">{b.stay_type_name}</Fact>
+        <Fact label="Stay type">
+          {d.tariffs?.length
+            ? d.tariffs.map((t) => t.stay_type_name).join(", ")
+            : b.stay_type_name}
+        </Fact>
         <Fact label="Booking date">
           <DateText value={b.booking_date} />
         </Fact>
         <Fact label="People (PAX)">{b.pax}</Fact>
         <Fact label="Check-in">
-          <DateText value={b.check_in_at} withTime />
+          <DateText value={b.check_in_at} />
         </Fact>
         <Fact label="Check-out">
-          <DateText value={b.check_out_at} withTime />
+          <DateText value={b.check_out_at} />
         </Fact>
-        <Fact label="Nights">{nightsText(b.nights)}</Fact>
-        <Fact label="C/O">
-          {b.co_category_name}
-          {b.co_name ? ` – ${b.co_name}` : ""}
-        </Fact>
+        <Fact label="Days">{daysText(b.nights)}</Fact>
       </dl>
       <section aria-label="Amount" className="grid gap-1 rounded-xl border p-4">
         <h3 className="font-semibold">Amount</h3>
@@ -218,10 +217,17 @@ function DetailsTab({ d }: { d: BookingDetail }) {
           {(
             [
               ["Pricing method", METHOD_LABELS[b.pricing_method]],
-              [
-                "Tariff per person",
-                <Money key="t" paise={b.tariff_per_person_paise} />,
-              ],
+              ...(d.tariffs?.length
+                ? d.tariffs.map((t): [string, ReactNode] => [
+                    `${t.stay_type_name}: ${t.pax} × ${formatPaise(t.tariff_per_person_paise)} per day`,
+                    <Money key={`t${t.line_no}`} paise={t.amount_paise} />,
+                  ])
+                : ([
+                    [
+                      "Tariff per person",
+                      <Money key="t" paise={b.tariff_per_person_paise} />,
+                    ],
+                  ] as [string, ReactNode][])),
               ["Base amount", <Money key="b" paise={b.base_amount_paise} />],
               [
                 "Extra charges",
@@ -460,6 +466,7 @@ export function BookingView({
   d,
   tab,
   today,
+  providers = [],
   saved,
   showReplaced,
   money = null,
@@ -467,6 +474,7 @@ export function BookingView({
   d: BookingDetail;
   tab: TabKey;
   today: string;
+  providers?: ProviderChoice[];
   saved: boolean;
   showReplaced: boolean;
   /** this booking's payments and refunds (loaded only for the Payments & Refunds tab); null = not loaded or failed */
@@ -547,10 +555,13 @@ export function BookingView({
           finalPaise: b.final_amount_paise ?? 0,
           chargePaise: b.cancellation_charge_paise,
           approvedPaise: Number(f?.total_collection_paise ?? 0),
+          waitingPaise: Number(f?.waiting_paise ?? 0),
+          severalTariffs: (b.tariff_lines ?? 1) > 1,
           refundsApprovedPaise: Number(f?.refunds_approved_paise ?? 0),
         }}
         locked={locked}
         today={today}
+        providers={providers}
       />
       <MoneyBox d={d} />
       <nav
@@ -575,10 +586,7 @@ export function BookingView({
       </nav>
       {tab === "details" ? <DetailsTab d={d} /> : null}
       {tab === "payments" ? (
-        <PaymentsTab
-          bookingId={b.id}
-          money={money}
-        />
+        <PaymentsTab bookingId={b.id} money={money} />
       ) : null}
       {tab === "plan" ? (
         <PlanTab d={d} today={today} showReplaced={showReplaced} />

@@ -1,6 +1,21 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, Info } from "lucide-react";
+import { formatPaise } from "@/lib/money";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Ban,
+  IndianRupee,
+  Undo2,
+  BookOpen,
+  CalendarClock,
+  Clock,
+  Info,
+  LogIn,
+  LogOut,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { Money, type MoneyTone } from "@/components/app/money";
 import { StatusBadge, SelfApprovedTag } from "@/components/app/status-badge";
 import { DateText } from "@/components/app/date-text";
@@ -22,18 +37,21 @@ import {
   type Summary,
 } from "@/lib/dashboard/model";
 import type { Part, RecentBooking, RecentMoney } from "@/lib/dashboard/data";
+import type { Totals } from "@/lib/cancellations/model";
 
 const failed = (href: string, what: string) => (
   <ErrorState title={`${what} could not be loaded`} retryHref={href} />
 );
 
 function Card({
+  icon: Icon,
   title,
   info,
   hint,
   children,
   className,
 }: {
+  icon: LucideIcon;
   title: string;
   info: string;
   hint: string;
@@ -45,8 +63,14 @@ function Card({
       aria-label={title}
       className={cn("rounded-xl border bg-card p-4", className)}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <Icon
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <h2 className="mr-auto text-sm font-medium text-muted-foreground">
+          {title}
+        </h2>
         <details className="relative">
           <summary
             className="-m-3 flex size-11 cursor-pointer list-none items-center justify-center text-muted-foreground"
@@ -59,7 +83,9 @@ function Card({
           </p>
         </details>
       </div>
-      <div className="mt-1 text-2xl font-semibold">{children}</div>
+      <div className="mt-3 text-3xl font-semibold tracking-tight">
+        {children}
+      </div>
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </section>
   );
@@ -69,21 +95,24 @@ function Count({ n }: { n: number }) {
   return <span className="tabular-nums">{n.toLocaleString("en-IN")}</span>;
 }
 
-/** The numbers at the top. Exactly one card is "Total Collection (Approved)"; Waiting is its own card (FR-DSH-2). */
+/** The numbers at the top. Exactly one card is "Total Collection"; Waiting is its own card (FR-DSH-2). */
 export function StatCards({ s, period }: { s: Summary; period: string }) {
   return (
     <div
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       data-testid="stat-cards"
     >
       <Card
+        icon={BookOpen}
         title="Total Bookings"
+        className="col-span-2 sm:col-span-1"
         info="Bookings made in the chosen period, including ones later cancelled."
         hint={`Booked ${period}`}
       >
         <Count n={s.totalBookings} />
       </Card>
       <Card
+        icon={LogIn}
         title="Today's Check-ins"
         info="Guests arriving today. Cancelled and no-show bookings are not counted."
         hint="Today"
@@ -91,6 +120,7 @@ export function StatCards({ s, period }: { s: Summary; period: string }) {
         <Count n={s.checkinsToday} />
       </Card>
       <Card
+        icon={LogOut}
         title="Today's Check-outs"
         info="Guests leaving today. Cancelled and no-show bookings are not counted."
         hint="Today"
@@ -98,17 +128,20 @@ export function StatCards({ s, period }: { s: Summary; period: string }) {
         <Count n={s.checkoutsToday} />
       </Card>
       <Card
+        icon={CalendarClock}
         title="Expected Collection"
+        className="col-span-2 sm:col-span-1"
         info="Money the payment plans say should arrive in the chosen period."
         hint={`Due ${period}`}
       >
         <Money paise={s.expectedPaise} tone="pending" />
       </Card>
       <Card
-        title="Total Collection (Approved)"
-        info="Only payments a second person has approved, by payment date, with approved refunds taken off. Payments still waiting are not included."
+        icon={BadgeCheck}
+        title="Total Collection"
+        info="Payments received in the chosen period, by payment date, with refunds taken off."
         hint={`Paid ${period}`}
-        className="border-approved/40"
+        className="col-span-2 border-approved/40 sm:col-span-1"
       >
         <Money paise={s.totalCollectionPaise} tone="approved" />
         <p className="mt-1 text-sm font-normal">
@@ -116,17 +149,23 @@ export function StatCards({ s, period }: { s: Summary; period: string }) {
           Collection <Money paise={s.netCollectionPaise} />
         </p>
       </Card>
+      {/* only older records can still be waiting */}
+      {s.waitingPaise > 0 || s.waitingItems > 0 ? (
+        <Card
+          icon={Clock}
+          title="Not counted yet"
+          info="Older payments from the chosen period that are not part of the Total Collection."
+          hint={`Entered ${period}. ${s.waitingItems} ${s.waitingItems === 1 ? "item is" : "items are"} not counted in all`}
+          className="col-span-2 border-waiting/40 sm:col-span-1"
+        >
+          <Money paise={s.waitingPaise} tone="waiting" />
+        </Card>
+      ) : null}
       <Card
-        title="Waiting for Approval"
-        info="Payments entered in the chosen period that nobody has approved yet. They are not part of the Total Collection."
-        hint={`Entered ${period}. ${s.waitingItems} ${s.waitingItems === 1 ? "item is" : "items are"} waiting in all`}
-        className="border-waiting/40"
-      >
-        <Money paise={s.waitingPaise} tone="waiting" />
-      </Card>
-      <Card
+        icon={Wallet}
         title="Pending Amount"
-        info="The amount due less approved and waiting payments, plus approved refunds."
+        className="col-span-2 sm:col-span-1"
+        info="The amount due less payments received, plus refunds."
         hint="As of today"
       >
         <Money paise={s.pendingPaise} tone="pending" />
@@ -141,7 +180,7 @@ export function PeriodForm({ f }: { f: DashboardFilter }) {
     <form
       action="/dashboard"
       method="get"
-      className="flex flex-wrap items-end gap-3"
+      className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-3"
       aria-label="Choose period"
     >
       <div className="grid gap-1">
@@ -233,8 +272,7 @@ export function AlertsPanel({
 
 const money: [keyof ResortRow, string, MoneyTone][] = [
   ["expectedPaise", "Expected", "pending"],
-  ["totalCollectionPaise", "Total Collection (Approved)", "approved"],
-  ["waitingPaise", "Waiting", "waiting"],
+  ["totalCollectionPaise", "Total Collection", "approved"],
   ["refundsPaise", "Refunds", "refund"],
   ["netCollectionPaise", "Net", "neutral"],
   ["pendingPaise", "Pending", "pending"],
@@ -435,9 +473,71 @@ export interface DashboardData {
   bookings: Part<RecentBooking[]>;
   money: Part<RecentMoney[]>;
   activity: Part<(ActivityRow & { at: string })[]>;
+  /** revenue of the bookings made in the period, and what was cancelled in it */
+  revenue?: Part<{ revenuePaise: number; bookings: number }>;
+  cancelled?: Part<Totals>;
   /** the chart (a client component) and anything shown beside the alerts */
   chart: ReactNode;
   notices?: ReactNode;
+}
+
+/** What the bookings are worth, and what cancellations took away and left behind. */
+export function RevenueCards({
+  revenue,
+  cancelled,
+  period,
+}: {
+  revenue: { revenuePaise: number; bookings: number };
+  cancelled: Totals;
+  period: string;
+}) {
+  return (
+    <div
+      className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      data-testid="revenue-cards"
+    >
+      <Card
+        icon={IndianRupee}
+        className="col-span-2 sm:col-span-1"
+        title="Revenue"
+        info="Bookings made in the chosen period at their full amount. A cancelled booking counts only for what the resort keeps."
+        hint={`Booked ${period}`}
+      >
+        <Money paise={revenue.revenuePaise} tone="approved" />
+      </Card>
+      <Card
+        icon={Ban}
+        className="col-span-2 sm:col-span-1"
+        title="Cancellations"
+        info="Bookings cancelled or marked no-show in the chosen period."
+        hint={`${cancelled.withRefund} with refund · ${cancelled.noRefund} no refund`}
+      >
+        <Count n={cancelled.cancellations} />
+      </Card>
+      <Card
+        icon={Undo2}
+        className="col-span-2 sm:col-span-1"
+        title="Refunded on cancellations"
+        info="Refunds paid on the bookings cancelled in the chosen period."
+        hint={
+          cancelled.toRefundPaise > 0
+            ? `${formatPaise(cancelled.toRefundPaise)} still to be paid`
+            : `Cancelled ${period}`
+        }
+      >
+        <Money paise={cancelled.refundedPaise} tone="refund" />
+      </Card>
+      <Card
+        icon={Wallet}
+        className="col-span-2 sm:col-span-1"
+        title="Kept from cancellations"
+        info="What the resort keeps of the money received for the bookings cancelled in the chosen period."
+        hint={`Cancelled ${period}`}
+      >
+        <Money paise={cancelled.keptPaise} />
+      </Card>
+    </div>
+  );
 }
 
 /** The whole page, as plain markup from loaded data, so it can be tested without a browser or database. */
@@ -474,6 +574,20 @@ export function DashboardView(d: DashboardData) {
       ) : (
         failed(href, "The numbers")
       )}
+      {d.revenue && d.cancelled
+        ? section(
+            "Revenue and cancellations",
+            d.revenue.ok && d.cancelled.ok ? (
+              <RevenueCards
+                revenue={d.revenue.data}
+                cancelled={d.cancelled.data}
+                period={period}
+              />
+            ) : (
+              failed(href, "Revenue and cancellations")
+            ),
+          )
+        : null}
       {section(
         "Needs attention",
         d.alerts.ok ? (

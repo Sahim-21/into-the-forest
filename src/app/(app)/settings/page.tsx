@@ -12,16 +12,6 @@ export const metadata: Metadata = { title: "Settings" };
 
 const AREAS = [
   {
-    href: "/settings/resorts",
-    title: "Resort info",
-    text: "Change the resort name, location, contact number and logo.",
-  },
-  {
-    href: "/settings/co",
-    title: "C/O (who brought the booking)",
-    text: "Add your own C/O categories and the names inside them, such as agents and partners.",
-  },
-  {
     href: "/settings/stay-types",
     title: "Room types",
     text: "Add, rename and switch off the room sharing types (2-Sharing, 4-Sharing, etc.).",

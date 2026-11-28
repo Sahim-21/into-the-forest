@@ -109,7 +109,7 @@ export async function loadAlerts(f: DashboardFilter): Promise<Part<Alerts>> {
       waitingOldItems: r.waiting_old_items,
       overdueBookings: r.overdue_bookings,
       overduePaise: r.overdue_paise,
-      selfApproved: r.self_approved,
+      selfApproved: 0, // no approval step: not worth an alert
       failedPdfs: r.failed_pdfs,
       backupAt: r.backup_at ?? null,
       backupOld: r.backup_old,
@@ -198,7 +198,7 @@ export async function loadRecentMoney(
         status: x.status,
         amountPaise: x.amount_paise,
         date: x.payment_date,
-        selfApproved: !!x.is_self_approved,
+        selfApproved: false,
         at: x.recorded_at,
       })),
       ...(ref.data ?? []).map((x) => ({
@@ -209,7 +209,7 @@ export async function loadRecentMoney(
         status: x.status,
         amountPaise: x.amount_paise,
         date: x.refund_date,
-        selfApproved: !!x.is_self_approved,
+        selfApproved: false,
         at: x.recorded_at,
       })),
     ];

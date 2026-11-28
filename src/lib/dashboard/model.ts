@@ -75,7 +75,7 @@ export function buildAlerts(a: Alerts, periodText: string): AlertItem[] {
     out.push({
       key: "waiting-old",
       tone: "warning",
-      text: `${a.waitingOldItems} ${plural(a.waitingOldItems, "payment or refund has", "payments or refunds have")} been waiting for approval for more than 3 days.`,
+      text: `${a.waitingOldItems} ${plural(a.waitingOldItems, "payment or refund has", "payments or refunds have")} not been counted for more than 3 days.`,
     });
   if (a.failedPdfs > 0)
     out.push({
@@ -124,8 +124,11 @@ export function describeActivity(r: ActivityRow): string | null {
   if (r.action === "insert") return `${by} added a ${thing}.`;
   if (r.action !== "update") return null;
   if ((r.table === "payments" || r.table === "refunds") && r.status) {
+    // a payment or refund counts as soon as it is added: that second step is not shown
+    if (r.status === "approved" && (r.fields ?? []).includes("status"))
+      return null;
     const verb = {
-      approved: "approved",
+      approved: "changed",
       rejected: "rejected",
       reversed: "reversed",
       waiting: "changed",

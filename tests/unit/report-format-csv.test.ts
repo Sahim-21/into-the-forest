@@ -68,7 +68,7 @@ describe("what a cell says (RF-01..)", () => {
     expect(cellCsv("money", "12")).toBe("");
   });
   it("RF-04: statuses are words", () => {
-    expect(cellText("approval", "waiting")).toBe("Waiting for Approval");
+    expect(cellText("approval", "waiting")).toBe("Not counted yet");
     expect(cellText("booking-status", "no_show")).toBe("No-show");
     expect(cellCsv("booking-status", "checked_in")).toBe("Checked-in");
     expect(statusWord("something_new")).toBe("something_new");
@@ -154,7 +154,7 @@ describe("CSV files (CSV-01..)", () => {
         n: 2,
         st: "waiting",
       }),
-    ).toBe("'=Asha,2026-03-10,2500.50,2,Waiting for Approval\r\n");
+    ).toBe("'=Asha,2026-03-10,2500.50,2,Not counted yet\r\n");
     expect(
       csvRow(cols, { name: null, when: null, amt: null, n: null, st: null }),
     ).toBe(",,,,\r\n");

@@ -52,8 +52,10 @@ export const DB_ERROR_MESSAGES: Record<string, string> = {
   BOOKING_MUST_START_CONFIRMED: "A new booking must start as Confirmed.",
   // bookings
   INVALID_DATES:
-    "Check-out must be after check-in (and a per-night stay needs at least one night).",
+    "Check-out must be after check-in (and a stay charged by the day needs a later check-out date).",
   AMOUNT_TOO_LARGE: "That amount is too large.",
+  TARIFF_LINES_MISMATCH:
+    "The dates and amounts of a booking with several tariffs cannot be edited yet.",
   DISCOUNT_TOO_LARGE: "The discount cannot be more than the total amount.",
   FINAL_NEGATIVE: "The final amount cannot be below zero.",
   ADJUSTMENT_REASON_REQUIRED:
@@ -106,23 +108,22 @@ export const DB_ERROR_MESSAGES: Record<string, string> = {
   REFUND_CHANGED_DURING_DECISION:
     "A refund cannot be edited while it is being approved or rejected.",
   REFUND_TOO_LARGE:
-    "That is more than can be refunded now. A running booking can only refund what was paid above the amount due; a cancelled booking can refund the approved money held. Refunds waiting for approval count too.",
+    "That is more than can be refunded now. A running booking can only refund what was paid above the amount due; a cancelled booking can refund the received money held. Refunds waiting for approval count too.",
   REFUND_NOT_ALLOWED:
     "This booking has not been overpaid, so there is nothing to refund.",
   REVERSAL_EXCEEDS_REFUNDS:
-    "This payment cannot be reversed because refunds depend on it. Reject or reverse the refunds first.",
+    "This payment cannot be reversed because refunds depend on it. Reverse the refunds first.",
   // files
   // booking PDFs
   PDF_STALE:
     "The booking changed while the PDF was being made. It will be made again.",
   PDF_VERSION_CONFLICT:
     "Another PDF was made at the same moment. It will be tried again.",
-  PROOF_REQUIRED:
-    "A screenshot or receipt is required for UPI, card and cheque.",
+  PROOF_REQUIRED: "A screenshot or receipt is required for cheques.",
   PROOF_LOCKED:
     "The files of a decided payment or refund cannot be changed. Use “Add correction file”.",
   PROOF_CORRECTION_NOT_ALLOWED:
-    "Correction files are only for approved payments and refunds.",
+    "Correction files are only for saved payments and refunds that count.",
   INVALID_FILE:
     "That file could not be accepted. Use a JPG, PNG, WEBP or PDF up to 10 MB.",
   TOO_MANY_FILES: "You can add at most 5 files.",

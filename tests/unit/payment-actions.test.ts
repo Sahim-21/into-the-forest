@@ -178,7 +178,7 @@ describe("add (PA-02..)", () => {
       code: "AAA-2026-000001-P1",
       duplicate: false,
       warnings: [],
-      message: "Payment of ₹1,500 added. Waiting for approval.",
+      message: "Payment of ₹1,500 added.",
     });
     const [payload, files, key] = m.addPayment.mock.calls[0];
     expect(key).toBe(KEY);
@@ -197,8 +197,8 @@ describe("add (PA-02..)", () => {
     ])
       expect(payload).not.toHaveProperty(k);
   });
-  it("PA-03: UPI without a file never reaches the database (D3); with a file it does", async () => {
-    const v = values({ method: "upi", providerId: "1" });
+  it("PA-03: a cheque without a file never reaches the database; with a file it does", async () => {
+    const v = values({ method: "cheque", reference: "000123" });
     expect(
       await addMoneyAction({
         kind: "payment",
@@ -241,7 +241,7 @@ describe("add (PA-02..)", () => {
     expect(r).toMatchObject({
       ok: true,
       code: "AAA-2026-000001-R1",
-      message: "Refund of ₹2,000 recorded. Waiting for approval.",
+      message: "Refund of ₹2,000 recorded.",
     });
     expect(m.addPayment).not.toHaveBeenCalled();
     expect(m.addRefund.mock.calls[0][0]).toMatchObject({
@@ -273,7 +273,7 @@ describe("add (PA-02..)", () => {
       warnings: ["DUPLICATE_REFERENCE", "ABOVE_AMOUNT_DUE"],
     });
     expect((r as { message: string }).message).toContain(
-      "Waiting for approval.",
+      "Payment of ₹1,500 added.",
     );
   });
   it("PA-06: pressing Add twice: the database's 'duplicate' answer is passed on", async () => {

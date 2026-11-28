@@ -165,7 +165,7 @@ const SPLIT_WORD = {
 } as const;
 
 const APPROVED_RULE =
-  "Total Collection (Approved) counts approved payments only; Waiting for Approval is shown apart and never added; rejected and reversed are never counted";
+  "Total Collection counts the payments recorded; reversed payments are never counted";
 
 export const REPORTS: Record<ReportKey, ReportDef> = {
   collection: {
@@ -181,21 +181,18 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
       t("period", "Period"),
       ...(f.split === "resort" ? [t("resort", "Resort")] : []),
       ...(f.split === "method" ? [t("method", "Paid by")] : []),
-      m("approved", "Total Collection (Approved)", "approved"),
+      m("approved", "Total Collection", "approved"),
       n("approvedCount", "Payments"),
-      m("waiting", "Waiting for Approval", "waiting"),
-      m("refunds", "Refunds (Approved)", "refund"),
+      m("refunds", "Refunds", "refund"),
       m("net", "Net Collection"),
     ],
     summary: () => [
-      sm("totalApproved", "Total Collection (Approved)", "approved"),
-      sm("totalWaiting", "Waiting for Approval", "waiting"),
-      sm("totalRefunds", "Refunds (Approved)", "refund"),
+      sm("totalApproved", "Total Collection", "approved"),
+      sm("totalRefunds", "Refunds", "refund"),
       sm("totalNet", "Net Collection"),
     ],
     totals: () => ({
       approved: "totalApproved",
-      waiting: "totalWaiting",
       refunds: "totalRefunds",
       net: "totalNet",
     }),
@@ -218,15 +215,15 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
       m("originallyExpected", "Originally Expected"),
       m("adjustments", "Expected Adjustments"),
       m("expected", "Expected Collection"),
-      m("approved", "Total Collection (Approved)", "approved"),
+      m("approved", "Total Collection", "approved"),
       m("waiting", "Waiting for Approval", "waiting"),
-      m("refunds", "Refunds (Approved)", "refund"),
+      m("refunds", "Refunds", "refund"),
       m("net", "Net Collection"),
       m("difference", "Difference"),
     ],
     summary: () => [
       sm("totalExpected", "Expected Collection"),
-      sm("totalApproved", "Total Collection (Approved)", "approved"),
+      sm("totalApproved", "Total Collection", "approved"),
       sm("totalNet", "Net Collection"),
       sm("totalDifference", "Difference", "pending"),
     ],
@@ -243,7 +240,7 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
     dateRule: () =>
       "Expected by due date (plan rows) and adjustment date · collection by payment date · refunds by refund date",
     approvalRule: () =>
-      `${APPROVED_RULE}; Expected Collection = Originally Expected + Expected Adjustments; Difference = Expected − Total Collection (Approved)`,
+      `${APPROVED_RULE}; Expected Collection = Originally Expected + Expected Adjustments; Difference = Expected − Total Collection`,
   },
   "payment-methods": {
     key: "payment-methods",
@@ -257,17 +254,17 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
     columns: () => [
       t("method", "Paid by"),
       t("provider", "App or bank"),
-      m("approved", "Total Collection (Approved)", "approved"),
+      m("approved", "Total Collection", "approved"),
       n("approvedCount", "Payments"),
       m("waiting", "Waiting for Approval", "waiting"),
       n("waitingCount", "Waiting items"),
-      m("refunds", "Refunds (Approved)", "refund"),
+      m("refunds", "Refunds", "refund"),
       m("net", "Net Collection"),
     ],
     summary: () => [
-      sm("totalApproved", "Total Collection (Approved)", "approved"),
+      sm("totalApproved", "Total Collection", "approved"),
       sm("totalWaiting", "Waiting for Approval", "waiting"),
-      sm("totalRefunds", "Refunds (Approved)", "refund"),
+      sm("totalRefunds", "Refunds", "refund"),
       sm("totalNet", "Net Collection"),
     ],
     totals: () => ({
@@ -283,7 +280,7 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
     key: "bookings",
     title: "Bookings",
     blurb:
-      "Bookings made or arriving in a period, with the guests, amounts and C/O.",
+      "Bookings made or arriving in a period, with the guests and amounts.",
     uses: ["resort", "range", "dateField", "status"],
     paged: true,
     maxDays: null,
@@ -293,10 +290,9 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
       t("resort", "Resort"),
       t("guest", "Guest"),
       d("bookingDate", "Booking date"),
-      { key: "checkIn", label: "Check-in", kind: "datetime" },
+      { key: "checkIn", label: "Check-in", kind: "date" },
       n("pax", "PAX"),
       t("pricing", "Pricing method"),
-      t("co", "C/O", true),
       { key: "status", label: "Status", kind: "booking-status" },
       m("final", "Final Amount"),
       m("due", "Amount Due"),
@@ -325,30 +321,26 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
       code("code", "Booking ID"),
       t("resort", "Resort"),
       t("guest", "Guest"),
-      { key: "checkIn", label: "Check-in", kind: "datetime" },
+      { key: "checkIn", label: "Check-in", kind: "date" },
       { key: "status", label: "Status", kind: "booking-status" },
       m("due", "Amount Due"),
-      m("approved", "Total Collection (Approved)", "approved"),
-      m("waiting", "Waiting for Approval", "waiting"),
+      m("approved", "Total Collection", "approved"),
       m("pending", "Pending Amount", "pending"),
-      m("verified", "Verified Remaining", "pending"),
       m("overdue", "Overdue", "pending"),
     ],
     summary: () => [
       si("count", "Bookings"),
       sm("pending", "Pending Amount", "pending"),
-      sm("verified", "Verified Remaining", "pending"),
       sm("overdue", "Overdue", "pending"),
     ],
     totals: () => ({
       pending: "pending",
-      verified: "verified",
       overdue: "overdue",
     }),
     dateRule: (f) =>
-      `Overdue as of ${formatDisplayDate(f.asOf ?? todayIst())} · Pending and Verified Remaining are as of now`,
+      `Overdue as of ${formatDisplayDate(f.asOf ?? todayIst())} · Pending Amount is as of now`,
     approvalRule: () =>
-      "Lists bookings with Pending Amount or Verified Remaining above zero. Pending counts approved and waiting payments; Verified Remaining counts approved payments only; both less approved refunds. Overdue = what should have been received by the date, less what was received (net of refunds)",
+      "Lists bookings that still have money to pay. Pending Amount is the amount due less payments received, net of refunds. Overdue = what should have been received by the date, less what was received (net of refunds)",
   },
   waiting: {
     key: "waiting",
@@ -408,7 +400,7 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
       d("enteredOn", "Typed in on"),
     ],
     summary: () => [
-      sm("approved", "Refunds (Approved)", "refund"),
+      sm("approved", "Refunds", "refund"),
       sm("waiting", "Waiting for Approval", "waiting"),
       sm("rejected", "Rejected"),
       sm("reversed", "Reversed"),
@@ -416,7 +408,7 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
     totals: () => ({ amount: "approved" }),
     dateRule: () => "By refund date",
     approvalRule: () =>
-      "Approved refunds are the refunds that count; waiting, rejected and reversed refunds are listed with their status and shown in their own totals, never added to Refunds (Approved)",
+      "Approved refunds are the refunds that count; waiting, rejected and reversed refunds are listed with their status and shown in their own totals, never added to Refunds",
   },
   cancellations: {
     key: "cancellations",
@@ -433,10 +425,10 @@ export const REPORTS: Record<ReportKey, ReportDef> = {
       t("guest", "Guest"),
       { key: "status", label: "Status", kind: "booking-status" },
       d("cancelledOn", "Cancelled on"),
-      { key: "checkIn", label: "Check-in", kind: "datetime" },
+      { key: "checkIn", label: "Check-in", kind: "date" },
       m("original", "Original Amount"),
       m("charge", "Cancellation Charge"),
-      m("approved", "Total Collection (Approved)", "approved"),
+      m("approved", "Total Collection", "approved"),
       m("refundDue", "Refund due", "refund"),
       t("reason", "Reason", true),
     ],
@@ -559,8 +551,8 @@ export const APPROVAL_STATUSES = [
   "reversed",
 ] as const;
 export const APPROVAL_LABELS: Record<string, string> = {
-  approved: "Approved",
-  waiting: "Waiting for Approval",
+  approved: "Recorded",
+  waiting: "Not counted yet",
   rejected: "Rejected",
   reversed: "Reversed",
 };

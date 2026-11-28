@@ -5,7 +5,7 @@ import {
   checkPlan,
   emptyForm,
   nightsOf,
-  nightsText,
+  daysText,
   paiseText,
   previewAmounts,
   splitIst,
@@ -48,9 +48,10 @@ describe("nights are worked out, never typed (BF-01..)", () => {
     expect(nightsOf("2026-02-30", "2026-03-01")).toBeNull();
   });
   it("BF-02: wording", () => {
-    expect(nightsText(1)).toBe("1 night");
-    expect(nightsText(2)).toBe("2 nights");
-    expect(nightsText(null)).toBe("");
+    expect(daysText(0)).toBe("1 day"); // same date
+    expect(daysText(1)).toBe("1 day");
+    expect(daysText(2)).toBe("2 days");
+    expect(daysText(null)).toBe("");
   });
   it("BF-03: the late check-out next morning is still one night (times never change nights)", () => {
     const a = previewAmounts(
@@ -89,7 +90,7 @@ describe("live amounts, independently calculated (BF-05..)", () => {
       finalPaise: R(10000),
       manualAdjustmentPaise: 0,
     });
-    expect(a.ok && a.line).toBe("2 people × ₹2,500 × 2 nights = ₹10,000");
+    expect(a.ok && a.line).toBe("2 people × ₹2,500 × 2 days = ₹10,000");
   });
   it("BF-06: per stay: nights do not multiply; extras and discount", () => {
     const a = previewAmounts(filled({ extra: "500", discount: "300" }));

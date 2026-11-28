@@ -123,7 +123,9 @@ export function MoneyFilterForm({
                 className={input}
               >
                 <option value="all">All statuses</option>
-                {STATUSES.map((s) => (
+                {STATUSES.filter(
+                  (s) => s === "approved" || s === "reversed",
+                ).map((s) => (
                   <option key={s} value={s}>
                     {STATUS_WORDS[s]}
                   </option>
@@ -228,16 +230,6 @@ export function MoneyFilterForm({
             </div>
           </div>
         </div>
-        <label className="mt-3 flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            name="self"
-            value="1"
-            defaultChecked={f.selfApproved}
-            className="size-5"
-          />
-          Only Self-approved
-        </label>
         {f.booking ? (
           <input type="hidden" name="booking" value={f.booking} />
         ) : null}
@@ -443,7 +435,8 @@ export function MoneyListView({
   people: { id: string; name: string }[];
   providers: { id: number; name: string; method: string }[];
 }) {
-  const path = base(f.kind);
+  // the list of refund records lives beside the Cancellations & Refunds page
+  const path = f.kind === "refund" ? "/refunds/records" : base(f.kind);
   const word = f.kind === "payment" ? "payment" : "refund";
   return (
     <main className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
@@ -507,10 +500,7 @@ export function MoneyListView({
           <p className="text-sm text-muted-foreground" data-testid="count">
             {list.data.total} {list.data.total === 1 ? word : word + "s"}
           </p>
-          <MoneyTable
-            kind={f.kind}
-            rows={list.data.rows}
-          />
+          <MoneyTable kind={f.kind} rows={list.data.rows} />
           <MoneyPager f={f} total={list.data.total} path={path} />
         </>
       )}
@@ -534,24 +524,25 @@ export function BookingMoneyBox({ d }: { d: MoneyDetail }) {
   const cells: [string, ReactNode][] = [
     ["Amount Due", <Money key="a" paise={n(f?.due_paise)} />],
     [
-      "Total Collection (Approved)",
+      "Total Collection",
       <Money key="b" paise={n(f?.total_collection_paise)} tone="approved" />,
     ],
+    // only older records can still be waiting
+    ...(n(f?.waiting_paise) > 0
+      ? ([
+          [
+            "Not counted yet",
+            <Money key="c" paise={n(f?.waiting_paise)} tone="waiting" />,
+          ],
+        ] as [string, ReactNode][])
+      : []),
     [
-      "Waiting for Approval",
-      <Money key="c" paise={n(f?.waiting_paise)} tone="waiting" />,
-    ],
-    [
-      "Refunds (Approved)",
+      "Refunds",
       <Money key="d" paise={n(f?.refunds_approved_paise)} tone="refund" />,
     ],
     [
       "Pending Amount",
       <Money key="e" paise={n(f?.pending_paise)} tone="pending" />,
-    ],
-    [
-      "Verified Remaining",
-      <Money key="g" paise={n(f?.verified_remaining_paise)} tone="pending" />,
     ],
   ];
   return (
@@ -577,9 +568,8 @@ export function BookingMoneyBox({ d }: { d: MoneyDetail }) {
       ) : null}
       {n(f?.refunds_waiting_paise) > 0 ? (
         <p className="text-sm text-muted-foreground">
-          Refunds waiting for approval{" "}
-          {formatPaise(n(f?.refunds_waiting_paise))}. They do not change the
-          numbers above.
+          Refunds not counted yet {formatPaise(n(f?.refunds_waiting_paise))}.
+          They do not change the numbers above.
         </p>
       ) : null}
     </section>
@@ -616,6 +606,8 @@ export function MoneyDetailBody({
   const kind = d.kind;
   const visible = d.proofs.filter((p) => !p.hidden_at).length;
   const waiting = r.status === "waiting";
+  // adding it already counted it; only a later reversal or rejection is worth listing
+  const changes = d.history.filter((h) => h.to !== "approved");
   return (
     <div className="grid gap-5">
       <dl className="grid gap-4 sm:grid-cols-2">
@@ -653,16 +645,9 @@ export function MoneyDetailBody({
           {r.recordedByName ?? "—"} on{" "}
           <DateText value={r.recordedAt} withTime />
         </Fact>
-        {r.decidedByName ? (
-          <Fact
-            label={
-              r.status === "rejected"
-                ? "Rejected by"
-                : r.status === "reversed"
-                  ? "Reversed by"
-                  : "Approved by"
-            }
-          >
+        {r.decidedByName &&
+        (r.status === "rejected" || r.status === "reversed") ? (
+          <Fact label={r.status === "rejected" ? "Rejected by" : "Reversed by"}>
             {r.decidedByName}
           </Fact>
         ) : null}
@@ -701,7 +686,7 @@ export function MoneyDetailBody({
       r.status === "approved" ? (
         <p className="text-sm text-muted-foreground">
           Note: this payment cannot be reversed while refunds depend on it.
-          Reject or reverse the refunds first.
+          Reverse the refunds first.
         </p>
       ) : null}
 
@@ -726,26 +711,19 @@ export function MoneyDetailBody({
 
       {compact ? null : <BookingMoneyBox d={d} />}
 
-      <section className="grid gap-2" aria-label="History">
-        <h2 className="text-lg font-semibold">History</h2>
-        {d.history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No decision has been made yet.
-          </p>
-        ) : (
+      {changes.length === 0 ? null : (
+        <section className="grid gap-2" aria-label="History">
+          <h2 className="text-lg font-semibold">History</h2>
           <ul className="grid gap-2">
-            {d.history.map((h) => (
+            {changes.map((h) => (
               <li key={h.id} className="rounded-lg border p-3 text-sm">
                 {h.by ?? "Someone"}{" "}
-                {h.to === "approved"
-                  ? "approved"
-                  : h.to === "rejected"
-                    ? "rejected"
-                    : h.to === "reversed"
-                      ? "reversed"
-                      : "changed"}{" "}
-                it
-                {h.self ? " (Self-approved)" : ""}.
+                {h.to === "rejected"
+                  ? "rejected"
+                  : h.to === "reversed"
+                    ? "reversed"
+                    : "changed"}{" "}
+                it.
                 {h.reason ? ` Reason: ${h.reason}` : ""}{" "}
                 <span className="text-muted-foreground">
                   · <DateText value={h.at} withTime />
@@ -753,8 +731,8 @@ export function MoneyDetailBody({
               </li>
             ))}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }
@@ -775,10 +753,14 @@ export function MoneyDetailView({
     <main className="flex flex-1 flex-col gap-5 p-3 sm:p-4">
       <div className="grid gap-2">
         <Link
-          href={base(kind)}
+          href={
+            kind === "payment"
+              ? `/bookings/${d.booking.id}?tab=payments`
+              : base(kind)
+          }
           className="text-sm underline underline-offset-4"
         >
-          All {kind === "payment" ? "payments" : "refunds"}
+          {kind === "payment" ? "Back to the booking" : "All refunds"}
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold" data-testid="item-code">
@@ -792,8 +774,8 @@ export function MoneyDetailView({
           role="status"
           className="rounded-lg border border-approved/40 bg-approved-soft px-3 py-2 font-medium text-approved"
         >
-          {kind === "payment" ? "Payment" : "Refund"} {d.item.code} saved. It is
-          waiting for approval.
+          {kind === "payment" ? "Payment" : "Refund"} {d.item.code} saved.
+          {d.item.status === "waiting" ? " It is not counted yet." : ""}
         </p>
       ) : null}
       {warnings.length > 0 ? (

@@ -278,7 +278,7 @@ export function BookingPdf({
 
         {model.corrections.length > 0 ? (
           <View style={s.section}>
-            <Text style={s.h2}>Files added after approval</Text>
+            <Text style={s.h2}>Files added later</Text>
             {model.corrections.map((c, i) => (
               <Text key={i} style={{ marginBottom: 2 }} wrap={false}>
                 {c}

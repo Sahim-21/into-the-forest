@@ -1,18 +1,23 @@
 import { Suspense, type ReactNode } from "react";
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { AppHeader } from "@/components/app/shell/app-header";
 import { BottomNav, Sidebar } from "@/components/app/shell/nav-links";
-import { GlobalSearch } from "@/components/app/shell/top-controls";
 import { logout } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 import { loadWaitingCount } from "@/lib/dashboard/data";
 
 /** Streamed in behind Suspense so a slow count never blocks the page's own content from rendering. */
-async function WaitingSidebar({ promise }: { promise: Promise<number | null> }) {
+async function WaitingSidebar({
+  promise,
+}: {
+  promise: Promise<number | null>;
+}) {
   return <Sidebar waiting={await promise} />;
 }
-async function WaitingBottomNav({ promise }: { promise: Promise<number | null> }) {
+async function WaitingBottomNav({
+  promise,
+}: {
+  promise: Promise<number | null>;
+}) {
   return <BottomNav waiting={await promise} />;
 }
 
@@ -32,28 +37,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const waiting = loadWaitingCount();
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-4">
-        <Link href="/dashboard" className="hidden font-semibold sm:block">
-          Into the Forest Resort
-        </Link>
-        <GlobalSearch />
-        <div className="ml-auto flex items-center gap-2">
-          <Link
-            href="/account"
-            className="hidden text-sm underline-offset-4 hover:underline sm:inline"
-          >
-            {user.fullName}
-          </Link>
-          <Badge variant="secondary">
-            {user.role === "owner" ? "Owner" : "Manager"}
-          </Badge>
-          <form action={logout}>
-            <Button type="submit" variant="outline" className="min-h-11">
-              Sign out
-            </Button>
-          </form>
-        </div>
-      </header>
+      <AppHeader fullName={user.fullName} role={user.role} signOut={logout} />
       <div className="flex flex-1">
         <Suspense fallback={<Sidebar waiting={null} />}>
           <WaitingSidebar promise={waiting} />

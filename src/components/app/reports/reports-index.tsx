@@ -1,12 +1,22 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import {
-  REPORT_KEYS,
   REPORTS,
   defaultFilter,
   reportHref,
+  type ReportKey,
 } from "@/lib/reports/definitions";
 import { cn } from "@/lib/utils";
+
+/**
+ * The reports offered in the list. The others still exist at their own address and can be listed again by adding them
+ * here: cancellations and refunds have their own page, there is only one resort, and nothing waits for approval.
+ */
+export const LISTED_REPORTS: readonly ReportKey[] = [
+  "collection",
+  "pending",
+  "bookings",
+];
 
 /** The list of reports (UI spec 3.13): one card each, saying what it shows and which date it uses. */
 export function ReportsIndex({ today }: { today: string }) {
@@ -24,7 +34,7 @@ export function ReportsIndex({ today }: { today: string }) {
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
         aria-label="Reports"
       >
-        {REPORT_KEYS.map((key) => {
+        {LISTED_REPORTS.map((key) => {
           const def = REPORTS[key];
           const f = defaultFilter(def, today);
           return (

@@ -50,8 +50,8 @@ export const MIN_REASON = 5;
 export const MIN_CORRECTION_REASON = 10;
 
 export const STATUS_WORDS: Record<Status, string> = {
-  waiting: "Waiting for Approval",
-  approved: "Approved",
+  waiting: "Not counted yet",
+  approved: "Recorded",
   rejected: "Rejected",
   reversed: "Reversed",
 };
@@ -74,4 +74,4 @@ export function reasonProblem(
  * only words the message the screen shows when the database refuses.
  */
 export const REVERSAL_BLOCKED_TEXT =
-  "This payment cannot be reversed because refunds depend on it. Reject or reverse the refunds first.";
+  "This payment cannot be reversed because refunds depend on it. Reverse the refunds first.";

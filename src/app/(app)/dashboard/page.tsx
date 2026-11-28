@@ -4,6 +4,8 @@ import CollectionChartLoader from "@/components/app/dashboard/collection-chart-l
 import { DashboardView } from "@/components/app/dashboard/dashboard-view";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { describeOwnerEvent, type AuditRow } from "@/lib/accounts/rules";
+import { loadCancellations, loadRevenue } from "@/lib/cancellations/data";
+import { totalsOf } from "@/lib/cancellations/model";
 import { requireUser } from "@/lib/auth/session";
 import {
   loadActivity,
@@ -27,7 +29,7 @@ export default async function DashboardPage({
   const user = await requireUser();
   const filter = parseDashboardFilter(await searchParams);
 
-  const [summary, alerts, bookings, money, activity, chart] =
+  const [summary, alerts, bookings, money, activity, chart, revenue, gone] =
     await Promise.all([
       loadSummary(filter),
       loadAlerts(filter),
@@ -35,7 +37,12 @@ export default async function DashboardPage({
       loadRecentMoney(filter),
       loadActivity(filter),
       loadChart(filter),
+      loadRevenue(filter.from, filter.to),
+      loadCancellations(filter.from, filter.to),
     ]);
+  const cancelled = gone.ok
+    ? { ok: true as const, data: totalsOf(gone.data) }
+    : { ok: false as const };
 
   const effective = filter;
   const href = dashboardHref(effective);
@@ -63,6 +70,8 @@ export default async function DashboardPage({
       bookings={bookings}
       money={money}
       activity={activity}
+      revenue={revenue}
+      cancelled={cancelled}
       chart={chartNode}
       notices={
         <Suspense fallback={null}>

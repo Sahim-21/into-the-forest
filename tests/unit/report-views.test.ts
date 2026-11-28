@@ -2,7 +2,10 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReportView } from "@/components/app/reports/report-view";
-import { ReportsIndex } from "@/components/app/reports/reports-index";
+import {
+  LISTED_REPORTS,
+  ReportsIndex,
+} from "@/components/app/reports/reports-index";
 import {
   PDF_MAX_ROWS,
   REPORTS,
@@ -40,13 +43,18 @@ const view = (
 };
 
 describe("the list of reports (RV-01..)", () => {
-  it("RV-01: ten cards, each with its title, what it shows, the date it uses and an Open button to its page with this month in it", () => {
+  it("RV-01: only the useful reports are listed, each card with its title, what it shows, the date it uses and an Open button to its page with this month in it", () => {
     const out = html(h(ReportsIndex, { today: "2026-03-31" }));
     const t = text(out);
     expect(t).toContain("Collection Reports");
     expect(t).toContain("CSV file");
-    expect(out.match(/<li class="flex flex-col/g)).toHaveLength(10);
+    expect(LISTED_REPORTS).toEqual(["collection", "pending", "bookings"]);
+    expect(out.match(/<li class="flex flex-col/g)).toHaveLength(3);
     for (const key of REPORT_KEYS) {
+      if (!LISTED_REPORTS.includes(key)) {
+        expect(out).not.toContain(`href="/reports/${key}`);
+        continue;
+      }
       expect(t).toContain(REPORTS[key].title);
       expect(out).toContain(
         `aria-label="Open the ${REPORTS[key].title} report"`,
@@ -70,13 +78,13 @@ describe("one report (RV-02..)", () => {
       "Date used: Daily collection · by payment date · refunds by refund date",
     );
     expect(header).toContain(
-      "Rule: Total Collection (Approved) counts approved payments only",
+      "Rule: Total Collection counts the payments recorded",
     );
     expect(header).toContain(
       "Showing: Resort: All resorts · Period: 1 Mar 2026 – 31 Mar 2026 · Time zone: India (IST)",
     );
   });
-  it("RV-03: the totals cards use the database's totals: exactly one 'Total Collection (Approved)' and a separate 'Waiting for Approval'", () => {
+  it("RV-03: the totals cards use the database's totals: exactly one 'Total Collection', with nothing about approval", () => {
     const out = view("collection", { from: "2026-03-01", to: "2026-03-31" });
     const totals = text(
       out.slice(
@@ -85,11 +93,9 @@ describe("one report (RV-02..)", () => {
       ),
     );
     expect(totals).toContain(
-      "Total Collection (Approved) ₹3,500 Waiting for Approval ₹1,000 Refunds (Approved) −₹500 (refund) Net Collection ₹3,000",
+      "Total Collection ₹3,500 Refunds −₹500 (refund) Net Collection ₹3,000",
     );
-    expect(out.match(/Total Collection \(Approved\)/g)!.length).toBeGreaterThan(
-      1,
-    ); // in the totals and as a column
+    expect(out.match(/Total Collection/g)!.length).toBeGreaterThan(1); // in the totals and as a column
   });
   it("RV-04: a table for tablet and up, cards for phones, with the totals row at the foot of the table", () => {
     const out = view("collection", { from: "2026-03-01", to: "2026-03-31" });
@@ -100,7 +106,7 @@ describe("one report (RV-02..)", () => {
     const foot = text(
       out.slice(out.indexOf("<tfoot>"), out.indexOf("</tfoot>")),
     );
-    expect(foot.trim()).toBe("Total ₹3,500 ₹1,000 −₹500 (refund) ₹3,000");
+    expect(foot.trim()).toBe("Total ₹3,500 −₹500 (refund) ₹3,000");
     expect(text(out)).toContain(
       "Days, weeks, months or years with no payment and no refund are not listed.",
     );
@@ -120,8 +126,7 @@ describe("one report (RV-02..)", () => {
     ])
       expect(col).not.toContain(`name="${name}"`);
     const pend = view("pending");
-    for (const name of ["asOf"])
-      expect(pend).toContain(`name="${name}"`);
+    for (const name of ["asOf"]) expect(pend).toContain(`name="${name}"`);
     for (const name of ["resort", "from", "to", "group"])
       expect(pend).not.toContain(`name="${name}"`);
     expect(col).toContain('action="/reports/collection"');

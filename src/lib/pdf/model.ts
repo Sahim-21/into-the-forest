@@ -58,6 +58,17 @@ export const pdfDataSchema = z.object({
     remarks: maybe,
   }),
   guest: z.object({ name: text, mobile: text }),
+  /** present only for a booking with two or more tariffs */
+  tariffs: z
+    .array(
+      z.object({
+        stay_type: text,
+        tariff_paise: paise,
+        pax: z.number().int(),
+        amount_paise: paise,
+      }),
+    )
+    .optional(),
   cancellation: z
     .object({
       kind: z.enum(["cancelled", "no_show"]),
@@ -113,7 +124,7 @@ export function parsePdfData(raw: unknown): PdfData {
 }
 
 export const DISCLAIMER =
-  "Internal booking and payment statement. This is not a tax invoice. Amounts marked 'Waiting for Approval' are not yet verified.";
+  "Internal booking and payment statement. This is not a tax invoice.";
 
 const STATUS_LABEL: Record<PdfData["booking"]["status"], string> = {
   confirmed: "Confirmed",
@@ -126,8 +137,8 @@ const MONEY_STATUS: Record<
   "waiting" | "approved" | "rejected" | "reversed",
   string
 > = {
-  waiting: "Waiting for Approval",
-  approved: "Approved",
+  waiting: "Not counted yet",
+  approved: "Recorded",
   rejected: "Rejected",
   reversed: "Reversed",
 };
@@ -139,7 +150,7 @@ const METHOD: Record<string, string> = {
   other: "Other",
 };
 const PRICING: Record<PdfData["booking"]["pricing_method"], string> = {
-  per_person_per_night: "Per person per night",
+  per_person_per_night: "Per person per day",
   per_person_per_stay: "Per person per stay",
 };
 
@@ -216,19 +227,29 @@ export function buildModel(
     formatPaise(p.amount_paise),
     methodText(p.method, p.provider),
     formatDisplayDate(p.date),
-    p.self_approved && p.status === "approved"
-      ? `${MONEY_STATUS[p.status]} · Self-approved`
-      : MONEY_STATUS[p.status],
+    MONEY_STATUS[p.status],
   ];
+  // one night is one day; coming and leaving on the same date is also 1 day
+  const days = Math.max(b.nights, 1);
   const amountBlock: Pair[] = [
     { label: "Pricing method", value: PRICING[b.pricing_method] },
-    { label: "Tariff per person", value: formatPaise(b.tariff_paise) },
-    {
-      label: perNight
-        ? `Base amount (${b.pax} × ${formatPaise(b.tariff_paise)} × ${b.nights} ${b.nights === 1 ? "night" : "nights"})`
-        : `Base amount (${b.pax} × ${formatPaise(b.tariff_paise)})`,
-      value: formatPaise(b.base_paise),
-    },
+    ...(d.tariffs?.length
+      ? [
+          ...d.tariffs.map((t) => ({
+            label: `${t.stay_type} (${t.pax} × ${formatPaise(t.tariff_paise)}${perNight ? ` × ${days} ${days === 1 ? "day" : "days"}` : ""})`,
+            value: formatPaise(t.amount_paise),
+          })),
+          { label: "Base amount", value: formatPaise(b.base_paise) },
+        ]
+      : [
+          { label: "Tariff per person", value: formatPaise(b.tariff_paise) },
+          {
+            label: perNight
+              ? `Base amount (${b.pax} × ${formatPaise(b.tariff_paise)} × ${days} ${days === 1 ? "day" : "days"})`
+              : `Base amount (${b.pax} × ${formatPaise(b.tariff_paise)})`,
+            value: formatPaise(b.base_paise),
+          },
+        ]),
     {
       label: b.extra_note ? `Extra charges (${b.extra_note})` : "Extra charges",
       value: formatPaise(b.extra_paise),
@@ -248,15 +269,19 @@ export function buildModel(
       value: formatPaise(d.totals.amount_due_paise),
     },
     {
-      label: "Total Collection (Approved)",
+      label: "Total Collection",
       value: formatPaise(d.totals.total_collection_paise),
     },
+    ...(d.totals.waiting_paise > 0
+      ? [
+          {
+            label: "Not counted yet",
+            value: formatPaise(d.totals.waiting_paise),
+          },
+        ]
+      : []),
     {
-      label: "Waiting for Approval",
-      value: formatPaise(d.totals.waiting_paise),
-    },
-    {
-      label: "Refunds (Approved)",
+      label: "Refunds",
       value: formatPaise(d.totals.refunds_approved_paise),
     },
     {
@@ -277,7 +302,7 @@ export function buildModel(
     });
   if (d.totals.refunds_waiting_paise > 0)
     totals.push({
-      label: "Refunds waiting for approval (not counted above)",
+      label: "Refunds not counted above",
       value: formatPaise(d.totals.refunds_waiting_paise),
     });
 
@@ -292,17 +317,18 @@ export function buildModel(
       { label: "Guest", value: orDash(d.guest.name) },
       { label: "Mobile", value: orDash(d.guest.mobile) },
       { label: "People (PAX)", value: String(b.pax) },
-      {
-        label: "C/O",
-        value: `${b.co_category}${b.co_name ? ` – ${b.co_name}` : ""}`,
-      },
     ],
     stayBlock: [
-      { label: "Stay type", value: orDash(b.stay_type) },
+      {
+        label: "Stay type",
+        value: d.tariffs?.length
+          ? d.tariffs.map((t) => t.stay_type).join(", ")
+          : orDash(b.stay_type),
+      },
       { label: "Booking date", value: istText(b.booking_date) },
-      { label: "Check-in", value: istText(b.check_in) },
-      { label: "Check-out", value: istText(b.check_out) },
-      { label: "Nights", value: String(b.nights) },
+      { label: "Check-in", value: istText(b.check_in.slice(0, 10)) },
+      { label: "Check-out", value: istText(b.check_out.slice(0, 10)) },
+      { label: "Days", value: String(days) },
     ],
     amountBlock,
     finalLine: {
@@ -369,7 +395,7 @@ export function buildModel(
     },
     corrections: d.corrections.map(
       (x) =>
-        `Added after approval on ${x.date.length >= 10 ? formatDisplayDate(x.date) : DASH} by ${orDash(x.by)}${x.record_code ? ` (${x.record_code})` : ""}: ${orDash(x.reason)}`,
+        `Added later on ${x.date.length >= 10 ? formatDisplayDate(x.date) : DASH} by ${orDash(x.by)}${x.record_code ? ` (${x.record_code})` : ""}: ${orDash(x.reason)}`,
     ),
     totals,
     footer: DISCLAIMER,

@@ -131,7 +131,7 @@ describe("rows and totals from the database's own figures (RR-02..)", () => {
     expect(rows[1]).toMatchObject({
       resort: "—",
       co: "Direct",
-      pricing: "Per person per night",
+      pricing: "Per person per day",
     });
   });
   it("RR-05: a payment or refund links to its own page and to its booking; the type and the way paid are in words", () => {
@@ -189,37 +189,21 @@ describe("the PDF (RP-01..)", () => {
       "Date used: Daily collection · by payment date · refunds by refund date",
     );
     expect(m.ruleLine).toMatch(
-      /^Rule: Total Collection \(Approved\) counts approved payments only/,
+      /^Rule: Total Collection counts the payments recorded/,
     );
     expect(m.filterLine).toBe(
       "Resort: All resorts · Period: 1 Mar 2026 – 31 Mar 2026 · Time zone: India (IST)",
     );
     expect(m.generatedLine).toBe("Made on 14 Nov 2026, 4:05 PM IST");
     expect(m.summary).toEqual([
-      { label: "Total Collection (Approved)", value: "₹3,500" },
-      { label: "Waiting for Approval", value: "₹1,000" },
-      { label: "Refunds (Approved)", value: "₹500" },
+      { label: "Total Collection", value: "₹3,500" },
+      { label: "Refunds", value: "₹500" },
       { label: "Net Collection", value: "₹3,000" },
     ]);
-    expect(m.rows[0]).toEqual([
-      "2 Mar 2026",
-      "₹2,000",
-      "1",
-      "₹0",
-      "₹0",
-      "₹2,000",
-    ]);
-    expect(m.totalsRow).toEqual([
-      "Total",
-      "₹3,500",
-      "",
-      "₹1,000",
-      "₹500",
-      "₹3,000",
-    ]);
+    expect(m.rows[0]).toEqual(["2 Mar 2026", "₹2,000", "1", "₹0", "₹2,000"]);
+    expect(m.totalsRow).toEqual(["Total", "₹3,500", "", "₹500", "₹3,000"]);
     expect(m.columns.map((c) => c.align)).toEqual([
       "left",
-      "right",
       "right",
       "right",
       "right",

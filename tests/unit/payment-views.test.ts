@@ -106,8 +106,8 @@ describe("payments and refunds list screens (PV-01..)", () => {
     expect(out).toContain("grid gap-3 md:hidden");
     const t = text(out);
     for (const w of [
-      "Waiting for Approval",
-      "Approved",
+      "Not counted yet",
+      "Recorded",
       "Reversed",
       "Rejected",
       "Self-approved",
@@ -160,7 +160,6 @@ describe("payments and refunds list screens (PV-01..)", () => {
       "dateType",
       "from",
       "to",
-      "self",
     ])
       expect(out).toContain(`name="${name}"`);
   });
@@ -384,10 +383,10 @@ describe("one payment or refund (PV-06..)", () => {
     expect(has(out, "Reverse")).toBe(true);
     expect(t).toContain("Add correction file");
     expect(t).toContain("The original files and the amounts will not change");
-    expect(t).toContain("Added after approval");
+    expect(t).toContain("Added later");
     expect(t).toContain("Receipt found later");
     expect(t).toContain("Self-approved");
-    expect(t).toContain("Approved by Test Owner");
+    expect(t).not.toContain("Approved by");
     expect(has(out, "Hide")).toBe(false);
     expect(has(out, "Approve")).toBe(false);
     expect(has(out, "Reject")).toBe(false);
@@ -418,20 +417,19 @@ describe("one payment or refund (PV-06..)", () => {
     );
     for (const l of [
       "Amount Due",
-      "Total Collection (Approved)",
-      "Waiting for Approval",
-      "Refunds (Approved)",
+      "Total Collection",
+      "Not counted yet",
+      "Refunds",
       "Pending Amount",
-      "Verified Remaining",
     ])
       expect(t).toContain(l);
     expect(t).toContain("₹5,000");
-    expect(t).toContain("Refunds waiting for approval ₹100");
+    expect(t).toContain("Refunds not counted yet ₹100");
     expect(t).toContain("They do not change the numbers above");
   });
-  it("PV-11: history lists who decided, whether it was self-approved, and the reason", () => {
+  it("PV-11: history leaves out the automatic step: a saved payment shows no approval line", () => {
     const t = text(body(detail({ status: "approved" })));
-    expect(t).toContain("Test Owner approved it (Self-approved).");
+    expect(t).not.toMatch(/approved it|Self-approved/);
   });
   it("PV-12: a refund page shows its reason and refund wording", () => {
     const d = detail(
@@ -459,7 +457,7 @@ describe("one payment or refund (PV-06..)", () => {
     );
     const t = text(out);
     expect(t).toContain(
-      "Payment AAA-2026-000001-P1 saved. It is waiting for approval.",
+      "Payment AAA-2026-000001-P1 saved. It is not counted yet.",
     );
     expect(t).toContain(
       "Another payment or refund already uses this reference number",
@@ -603,7 +601,7 @@ describe("the buttons and file tools (PV-14..)", () => {
     );
     expect(waiting.match(/View/g)!.length).toBe(3);
     expect(waiting.match(/Hide/g)!.length).toBe(1); // only the first (not hidden, not a correction)
-    expect(waiting).toContain("Added after approval");
+    expect(waiting).toContain("Added later");
     expect(waiting).toContain("Hidden because: Wrong picture");
     const approved = text(
       html(
@@ -717,7 +715,7 @@ describe("Add / change forms (PV-18..)", () => {
   it("PV-19: Add Refund: the four figures from the database, the most you can refund, quick reasons, the reason box", () => {
     const t = text(form("refund"));
     for (const w of [
-      "Approved ₹3,000",
+      "Received ₹3,000",
       "Refunds so far ₹500",
       "Refund due ₹2,000",
       "Most you can refund: ₹2,500",

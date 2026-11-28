@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en-IN"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-background text-base text-foreground">
+      <body className="flex min-h-full flex-col bg-canvas text-base text-foreground">
         {/*
           Every page reads the login session at request time (Cache Components
           requires a Suspense boundary for that). Nothing about who is signed in

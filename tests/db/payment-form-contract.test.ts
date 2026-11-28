@@ -214,16 +214,16 @@ describe("adding a payment (PFC-01..)", () => {
     });
   });
 
-  it("PFC-02: UPI and Card need the app and a file (D3), Other needs its typed name, Cash takes neither app; the screen and the database agree", async () => {
+  it("PFC-02: UPI and Card need the app but no file, a cheque needs a file, Other needs its typed name, Cash takes neither app; the screen and the database agree", async () => {
     const b = await fresh();
     const file = await stored(b.id);
-    // UPI without a file
+    // UPI without a file is accepted
     const noFile = form(b.id, { method: "upi", providerId: String(upi.id) });
     expect(
       validateMoney(noFile, { kind: "payment", today, files: 0, providers })
         .files,
-    ).toBeTruthy();
-    await expectDbError(addPay(noFile, []), "PROOF_REQUIRED");
+    ).toBeUndefined();
+    await addPay(noFile, []);
     // UPI without an app
     const noApp = form(b.id, { method: "upi" });
     expect(
@@ -815,11 +815,11 @@ describe("reversal protection D5 and proofs Q9a (PFC-16..)", () => {
     expect(await fin(b.id)).toMatchObject({ a: 0, ra: 0, net: 0 });
   });
 
-  it("PFC-17: files: more files and hiding only while waiting; the last file of a UPI payment cannot be hidden", async () => {
+  it("PFC-17: files: more files and hiding only while waiting; the last file of a cheque payment cannot be hidden", async () => {
     const b = await fresh();
     const f1 = await stored(b.id);
     const p = await addPay(
-      form(b.id, { method: "upi", providerId: String(upi.id) }),
+      form(b.id, { method: "cheque", reference: "000123" }),
       [f1],
     );
     const f2 = await stored(b.id);

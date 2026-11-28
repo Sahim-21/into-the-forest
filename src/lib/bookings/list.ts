@@ -34,7 +34,7 @@ export const DATE_TYPE_LABELS: Record<DateType, string> = {
 export const METHODS = ["per_person_per_night", "per_person_per_stay"] as const;
 export type Method = (typeof METHODS)[number];
 export const METHOD_LABELS: Record<Method, string> = {
-  per_person_per_night: "Per person per night",
+  per_person_per_night: "Per person per day",
   per_person_per_stay: "Per person per stay",
 };
 

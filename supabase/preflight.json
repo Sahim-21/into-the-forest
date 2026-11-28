@@ -1,5 +1,9 @@
 {
   "_about": "Preconditions that scripts/hosted-preflight.mjs (npm run preflight:hosted) checks, per migration, BEFORE that migration is applied to the hosted project. A migration with a destructive statement (DROP, DELETE, TRUNCATE, ALTER ... DROP/TYPE) MUST have an entry here, otherwise the preflight fails. Additive migrations need none. Keys: emptyTables (hosted tables that must hold 0 rows; 'schema.table' or public by default), mustExist (types, columns 'table.column', constraints that must exist before the migration drops or changes them), onlyDependants (nothing but the listed functions may depend on the listed types), noConflict (rows that would collide with what the migration inserts).",
+  "20261111000027": {
+    "why": "replaces the booking amount check so a booking can hold several tariffs (DESTRUCTIVE-APPROVED in the file)",
+    "mustExist": { "constraints": ["bookings_base_formula"] }
+  },
   "20261111000017": {
     "why": "drops the C/O enum types and the old columns after converting data (DESTRUCTIVE-APPROVED in the file)",
     "emptyTables": [

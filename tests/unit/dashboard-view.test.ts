@@ -40,8 +40,8 @@ describe("shared components", () => {
   });
   it("StatusBadge shows words and an icon, not just colour", () => {
     for (const [s, w] of [
-      ["approved", "Approved"],
-      ["waiting", "Waiting for Approval"],
+      ["approved", "Recorded"],
+      ["waiting", "Not counted yet"],
       ["rejected", "Rejected"],
       ["reversed", "Reversed"],
     ] as const) {
@@ -114,13 +114,11 @@ const base = (over: Partial<DashboardData> = {}): DashboardData => ({
 });
 
 describe("dashboard view", () => {
-  it("has exactly one Total Collection (Approved) card and a separate Waiting card", () => {
+  it("has exactly one Total Collection card, and shows older uncounted money apart", () => {
     const out = html(h(DashboardView, base()));
-    expect(
-      out.match(/aria-label="Total Collection \(Approved\)"/g),
-    ).toHaveLength(1);
-    expect(out.match(/aria-label="Waiting for Approval"/g)).toHaveLength(1);
-    expect(out).not.toContain("Paid and Approved");
+    expect(out.match(/aria-label="Total Collection"/g)).toHaveLength(1);
+    expect(out.match(/aria-label="Not counted yet"/g)).toHaveLength(1);
+    expect(out).not.toMatch(/Approv/);
   });
   it("shows the golden figures and the refund/net line", () => {
     const t = text(html(h(DashboardView, base())));
@@ -135,7 +133,7 @@ describe("dashboard view", () => {
     expect(t).toContain("Paid 1 Nov 2026 – 30 Nov 2026");
     expect(t).toContain("Booked 1 Nov 2026 – 30 Nov 2026");
     expect(t).toContain("As of today");
-    expect(t).toContain("3 items are waiting in all");
+    expect(t).toContain("3 items are not counted in all");
   });
   it("has all seven cards", () => {
     const out = html(h(DashboardView, base()));
@@ -144,8 +142,8 @@ describe("dashboard view", () => {
       "Today&#x27;s Check-ins",
       "Today&#x27;s Check-outs",
       "Expected Collection",
-      "Total Collection (Approved)",
-      "Waiting for Approval",
+      "Total Collection",
+      "Not counted yet",
       "Pending Amount",
     ])
       expect(out).toContain(`aria-label="${l}"`);
@@ -194,7 +192,7 @@ describe("dashboard view", () => {
         }),
       ),
     );
-    expect(text(out)).toContain("Approved");
+    expect(text(out)).toContain("Recorded");
     expect(text(out)).toContain("Self-approved");
   });
 });

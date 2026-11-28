@@ -58,7 +58,7 @@ export function computeBookingAmounts(i: BookingAmountInput): BookingAmounts {
   if (i.pricingMethod === "per_person_per_night" && i.nights < 1) {
     throw new CalcError(
       "NIGHTS_REQUIRED",
-      "Per night pricing needs at least 1 night. Check the check-out date.",
+      "Charging by the day needs a check-out date after the check-in date.",
     );
   }
   const tariff = assertPaise(i.tariffPerPersonPaise, "Tariff");
