@@ -11,7 +11,7 @@ import {
   type ReportKey,
 } from "@/lib/reports/definitions";
 import type { ReportPage } from "@/lib/reports/rows";
-import { RESORT_A, RESORT_B, samplePage } from "../shared/report-sample";
+import { RESORT_A, samplePage } from "../shared/report-sample";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) =>
   renderToStaticMarkup(el);
@@ -22,10 +22,6 @@ const text = (s: string) =>
     .replace(/&amp;/g, "&")
     .replace(/&#x27;/g, "'");
 const TODAY = "2026-03-31";
-const RESORTS = [
-  { id: RESORT_A, name: "Test Resort Alpha" },
-  { id: RESORT_B, name: "Test Resort Beta (closed)" },
-];
 const view = (
   key: ReportKey,
   params: Record<string, string> = {},
@@ -38,7 +34,6 @@ const view = (
       def,
       f,
       page: page === undefined ? samplePage(key, params) : page,
-      resorts: RESORTS,
       today: TODAY,
     }),
   );
@@ -110,11 +105,12 @@ describe("one report (RV-02..)", () => {
       "Days, weeks, months or years with no payment and no refund are not listed.",
     );
   });
-  it("RV-05: the filter form has exactly the filters the report has: Collection has resort, period, show-by and split; Pending has resort and as-of only", () => {
+  it("RV-05: the filter form has exactly the filters the report has: Collection has period, show-by and split; Pending has as-of only", () => {
     const col = view("collection", { from: "2026-03-01", to: "2026-03-31" });
-    for (const name of ["resort", "from", "to", "group", "split"])
+    for (const name of ["from", "to", "group", "split"])
       expect(col).toContain(`name="${name}"`);
     for (const name of [
+      "resort",
       "status",
       "method",
       "kind",
@@ -124,9 +120,9 @@ describe("one report (RV-02..)", () => {
     ])
       expect(col).not.toContain(`name="${name}"`);
     const pend = view("pending");
-    for (const name of ["resort", "asOf"])
+    for (const name of ["asOf"])
       expect(pend).toContain(`name="${name}"`);
-    for (const name of ["from", "to", "group"])
+    for (const name of ["resort", "from", "to", "group"])
       expect(pend).not.toContain(`name="${name}"`);
     expect(col).toContain('action="/reports/collection"');
     expect(col).toContain('method="get"');
@@ -144,7 +140,6 @@ describe("one report (RV-02..)", () => {
     });
     expect(out).toMatch(/<option value="check_in" selected="">/);
     expect(out).toMatch(/<option value="cancelled" selected="">/);
-    expect(out).toMatch(new RegExp(`<option value="${RESORT_A}" selected="">`));
     expect(out).toContain('value="2026-03-01"');
     expect(out).toContain(
       `href="/reports/bookings?resort=${RESORT_A}&amp;from=2026-02-01&amp;to=2026-02-28&amp;dateField=check_in&amp;status=cancelled"`,
@@ -284,7 +279,7 @@ describe("one report (RV-02..)", () => {
       "A date was not valid, so this month is shown.",
     );
   });
-  it("RV-14: the resort name appears in the 'Showing' line when one resort is chosen", () => {
+  it("RV-14: the 'Showing' line always says 'All resorts' (single-resort system, no resort picker)", () => {
     expect(
       text(
         view("collection", {
@@ -293,7 +288,7 @@ describe("one report (RV-02..)", () => {
           to: "2026-03-31",
         }),
       ),
-    ).toContain("Resort: Test Resort Alpha");
+    ).toContain("Resort: All resorts");
   });
   it("RV-15: nothing in a cell can run as code or markup: a guest called <script> is shown as text", () => {
     const base = samplePage("bookings");

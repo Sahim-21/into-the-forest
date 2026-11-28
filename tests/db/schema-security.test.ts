@@ -27,9 +27,11 @@ describe("migrations", () => {
       `select name from public.stay_types order by sort_order`,
     );
     expect(types.map((t) => t.name)).toEqual([
-      "Resort Stay",
-      "Day Outing",
-      "Package",
+      "2-Sharing",
+      "4-Sharing",
+      "8-Sharing",
+      "12-Sharing",
+      "24-Sharing",
     ]);
     const [{ n }] = await q<{ n: number }>(
       `select count(*)::int n from public.payment_providers`,
@@ -64,10 +66,7 @@ describe("migrations", () => {
       is_active: boolean;
     }>(`select code, name, is_active from public.resorts order by code`);
     expect(resorts).toEqual([
-      { code: "SR1", name: "Sample Resort One", is_active: true },
-      { code: "SR2", name: "Sample Resort Two", is_active: true },
-      { code: "SR3", name: "Sample Resort Three", is_active: true },
-      { code: "SR4", name: "Sample Resort Four", is_active: true },
+      { code: "ITF", name: "Into the Forest Resort", is_active: true },
     ]);
     const cats = await db.q<{ name: string; name_mode: string }>(
       `select name, name_mode from public.co_categories order by sort_order`,

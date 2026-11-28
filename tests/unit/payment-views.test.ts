@@ -77,7 +77,6 @@ const row = (over: Partial<MoneyRow> = {}): MoneyRow => ({
   version: 1,
   ...over,
 });
-const names = new Map([["r1", "Resort Alpha"]]);
 const ok = <T>(data: T) => ({ ok: true as const, data });
 
 describe("payments and refunds list screens (PV-01..)", () => {
@@ -87,7 +86,6 @@ describe("payments and refunds list screens (PV-01..)", () => {
       h(MoneyListView, {
         f: filter,
         list: ok({ rows, total: rows.length }),
-        resortNames: names,
         people: [{ id: "u2", name: "Ramesh Kumar" }],
         providers: [{ id: 1, name: "PhonePe", method: "upi" }],
       }),
@@ -114,7 +112,6 @@ describe("payments and refunds list screens (PV-01..)", () => {
       "Rejected",
       "Self-approved",
       "UPI · PhonePe",
-      "Resort Alpha",
       "₹2,000",
       "Ramesh Kumar",
     ])
@@ -159,7 +156,6 @@ describe("payments and refunds list screens (PV-01..)", () => {
       "status",
       "method",
       "provider",
-      "resort",
       "by",
       "dateType",
       "from",
@@ -184,7 +180,6 @@ describe("payments and refunds list screens (PV-01..)", () => {
           ],
           total: 1,
         }),
-        resortNames: names,
         people: [],
         providers: [],
       }),
@@ -208,7 +203,6 @@ describe("payments and refunds list screens (PV-01..)", () => {
       h(MoneyListView, {
         f,
         list: { ok: false },
-        resortNames: names,
         people: [],
         providers: [],
       }),

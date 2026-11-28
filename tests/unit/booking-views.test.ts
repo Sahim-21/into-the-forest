@@ -105,7 +105,6 @@ const options: FormOptions = {
     { id: 4, name: "Direct", nameMode: "none", active: true, entries: [] },
   ],
 };
-const names = new Map([["r1", "Resort Alpha"]]);
 
 describe("bookings list screen (VW-01..)", () => {
   const f = parseBookingFilter({});
@@ -129,7 +128,6 @@ describe("bookings list screen (VW-01..)", () => {
           },
         },
         options,
-        resortNames: names,
       }),
     );
     expect(out).toContain("hidden overflow-x-auto md:block");
@@ -139,7 +137,6 @@ describe("bookings list screen (VW-01..)", () => {
     expect(t).toContain("₹5,000");
     expect(t).toContain("₹2,000");
     expect(t).toContain("2 bookings");
-    expect(t).toContain("Resort Alpha");
     expect(t).toContain("Adjusted");
     expect(out).toContain('href="/bookings/b1"');
   });
@@ -150,13 +147,11 @@ describe("bookings list screen (VW-01..)", () => {
           f,
           list: { ok: true, data: { rows: [row()], total: 1 } },
           options,
-          resortNames: names,
         }),
       ),
     );
     for (const c of [
       "Booking ID",
-      "Resort",
       "Guest",
       "Mobile",
       "Check-in",
@@ -175,14 +170,12 @@ describe("bookings list screen (VW-01..)", () => {
         f,
         list: { ok: true, data: { rows: [], total: 0 } },
         options,
-        resortNames: names,
       }),
     );
     expect(out).toContain('action="/bookings"');
     expect(out).toContain('method="get"');
     for (const name of [
       "q",
-      "resort",
       "status",
       "co",
       "method",
@@ -204,7 +197,6 @@ describe("bookings list screen (VW-01..)", () => {
             f,
             list: { ok: true, data: { rows: [], total: 0 } },
             options,
-            resortNames: names,
           }),
         ),
       ),
@@ -217,7 +209,6 @@ describe("bookings list screen (VW-01..)", () => {
             f: searched,
             list: { ok: true, data: { rows: [], total: 0 } },
             options,
-            resortNames: names,
           }),
         ),
       ),
@@ -227,7 +218,6 @@ describe("bookings list screen (VW-01..)", () => {
         f,
         list: { ok: false },
         options: null,
-        resortNames: names,
       }),
     );
     expect(failed).toContain('role="alert"');
@@ -242,7 +232,6 @@ describe("bookings list screen (VW-01..)", () => {
             f: bad,
             list: { ok: true, data: { rows: [row()], total: 1 } },
             options,
-            resortNames: names,
           }),
         ),
       ),
@@ -253,7 +242,6 @@ describe("bookings list screen (VW-01..)", () => {
         f: p2,
         list: { ok: true, data: { rows: [row()], total: 60 } },
         options,
-        resortNames: names,
       }),
     );
     expect(out).toContain("/bookings?q=asha");
@@ -734,7 +722,7 @@ describe("guests screens (VW-16..)", () => {
             notes: null,
           } as never,
           bookings: rows,
-          resortNames: names,
+          resortNames: new Map(),
         },
       }),
     );
@@ -770,13 +758,12 @@ describe("the booking form (VW-19..)", () => {
     );
     const t = text(out);
     for (const s of [
-      "1. Resort",
-      "2. Guest",
-      "3. Stay",
+      "1. Guest",
+      "2. Stay",
       "Tariff per person",
-      "4. Who brought this booking (C/O)",
+      "3. Who brought this booking (C/O)",
       "Payment plan",
-      "5. Remarks",
+      "4. Remarks",
       "Save Booking",
     ])
       expect(t).toContain(s);
@@ -804,7 +791,7 @@ describe("the booking form (VW-19..)", () => {
     expect(out).toContain("min-h-11");
     expect(out).toContain("min-h-12");
   });
-  it("VW-21: edit: the resort is locked with the documented explanation; the year of the booking date is fixed; reason box present", () => {
+  it("VW-21: edit: the year of the booking date is fixed; reason box present", () => {
     const initial = {
       ...emptyForm("2026-11-10"),
       resortId: "r1",
@@ -829,10 +816,6 @@ describe("the booking form (VW-19..)", () => {
       }),
     );
     const t = text(out);
-    expect(t).toContain("Resort Alpha");
-    expect(t).toContain(
-      "The resort cannot be changed after the Booking ID is issued. To fix it, cancel this booking and create a new one.",
-    );
     expect(out).toContain('min="2026-01-01"');
     expect(out).toContain('max="2026-12-31"');
     expect(t).toContain("Reason for change");

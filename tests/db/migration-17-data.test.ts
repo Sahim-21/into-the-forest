@@ -58,10 +58,10 @@ beforeAll(async () => {
     );
   });
   stayTypeName = (
-    await db.q<Row>(`select name from public.stay_types where name = 'Package'`)
+    await db.q<Row>(`select name from public.stay_types where name = '2-Sharing'`)
   )[0].name;
   const stayId = (
-    await db.q<Row>(`select id from public.stay_types where name = 'Package'`)
+    await db.q<Row>(`select id from public.stay_types where name = '2-Sharing'`)
   )[0].id;
 
   const rows: Array<[keyof typeof ids, string, string | null, string | null]> =
@@ -238,7 +238,7 @@ describe("MIG17: migration 17 converts existing data without loss", () => {
     ).toBe(0);
   });
 
-  it("MIG17-05: the starting categories and the four placeholder resorts exist next to the old data", async () => {
+  it("MIG17-05: the starting categories and the starting resort exist next to the old data", async () => {
     expect(
       (
         await db.q<Row>(
@@ -249,10 +249,10 @@ describe("MIG17: migration 17 converts existing data without loss", () => {
     expect(
       (
         await db.q<Row>(
-          `select code from public.resorts where code like 'SR_' order by code`,
+          `select code from public.resorts where code = 'ITF'`,
         )
       ).map((r) => r.code),
-    ).toEqual(["SR1", "SR2", "SR3", "SR4"]);
+    ).toEqual(["ITF"]);
     expect(
       (await db.q(`select 1 from public.resorts where code = 'LEG'`)).length,
     ).toBe(1);
@@ -292,7 +292,7 @@ describe("MIG17: migration 17 converts existing data without loss", () => {
       )
     )[0].id;
     const stay = (
-      await db.q<Row>(`select id from public.stay_types where name = 'Package'`)
+      await db.q<Row>(`select id from public.stay_types where name = '2-Sharing'`)
     )[0].id;
     const payload = {
       resort_id: resort,

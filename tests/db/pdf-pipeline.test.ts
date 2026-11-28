@@ -157,7 +157,7 @@ describe("what is printed, with hand-calculated figures (PDB-01..)", () => {
       check_out: co,
       nights: 1,
       pax: 2,
-      stay_type: "Resort Stay",
+      stay_type: "2-Sharing",
       co_category: "Direct",
       pricing_method: "per_person_per_stay",
       tariff_paise: R(2500),

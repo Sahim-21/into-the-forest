@@ -105,16 +105,16 @@ describe("Next.js conventions (M7N-01..)", () => {
 });
 
 describe("one read of the resorts (M7N-08..)", () => {
-  it("M7N-08: Old Records and Activity read the resorts ONCE and build both the choices and the names from it", () => {
+  it("M7N-08: Old Records and Activity no longer read the resorts (single-resort system, picker removed)", () => {
     for (const f of [
       `${APP}/old-records/page.tsx`,
       `${APP}/activity/page.tsx`,
     ]) {
       const src = read(f);
-      expect(src.match(/loadResorts\(/g), f).toHaveLength(1);
-      expect(src, f).not.toMatch(/loadResortNames|loadResortChoices/);
-      expect(src, f).toContain("resortChoices(resorts)");
-      expect(src, f).toContain("resortNameMap(resorts)");
+      expect(src, f).not.toMatch(/loadResorts\(/);
+      expect(src, f).not.toMatch(
+        /loadResortNames|loadResortChoices|resortChoices\(resorts\)|resortNameMap\(resorts\)/,
+      );
     }
   });
   it("M7N-09: the choices keep a switched-off resort (marked closed) and the names are the plain names", () => {

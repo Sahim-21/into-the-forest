@@ -299,7 +299,7 @@ describe("menu", () => {
       "Guests",
       "Collection Reports",
       "Old Records",
-      "Resorts",
+      "Resort",
       "Agents & Partners",
       "Activity",
       "Settings",

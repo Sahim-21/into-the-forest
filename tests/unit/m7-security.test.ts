@@ -130,11 +130,11 @@ describe("M7 source rules (M7S-01..)", () => {
       expect(body).toContain("'NOT_ALLOWED'");
     }
   });
-  it("M7S-09: the new booking link only fills in a valid check-in date and an active resort of the form's own list", () => {
+  it("M7S-09: the new booking link only fills in a valid check-in date, and auto-selects the single active resort from the form's own list", () => {
     const src = read(path.join(ROOT, "src/app/(app)/bookings/new/page.tsx"));
     expect(src).toContain("isIsoDate(checkinParam)");
     expect(src).toMatch(
-      /options\.data\.resorts\.some\(\s*\(r\) => r\.id === resortParam && r\.active/,
+      /options\.data\.resorts\.find\(\s*\(r\) => r\.active\)/,
     );
   });
 });

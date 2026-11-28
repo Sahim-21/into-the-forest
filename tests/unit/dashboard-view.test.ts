@@ -97,34 +97,6 @@ const summary = {
 const base = (over: Partial<DashboardData> = {}): DashboardData => ({
   filter,
   summary: ok(summary),
-  resorts: ok([
-    {
-      resortId: "r1",
-      code: "A",
-      name: "Resort A",
-      isActive: true,
-      bookings: 3,
-      expectedPaise: 250000,
-      totalCollectionPaise: 300000,
-      waitingPaise: 100000,
-      refundsPaise: 0,
-      netCollectionPaise: 300000,
-      pendingPaise: 250000,
-    },
-    {
-      resortId: "r2",
-      code: "B",
-      name: "Resort B",
-      isActive: true,
-      bookings: 2,
-      expectedPaise: 700000,
-      totalCollectionPaise: 450000,
-      waitingPaise: 0,
-      refundsPaise: 200000,
-      netCollectionPaise: 250000,
-      pendingPaise: 450000,
-    },
-  ]),
   alerts: ok({
     waitingOldItems: 0,
     overdueBookings: 0,
@@ -137,7 +109,6 @@ const base = (over: Partial<DashboardData> = {}): DashboardData => ({
   bookings: ok([]),
   money: ok([]),
   activity: ok([]),
-  resortNames: new Map([["r1", "Resort A"]]),
   chart: h("div", null, "chart"),
   ...over,
 });
@@ -166,10 +137,9 @@ describe("dashboard view", () => {
     expect(t).toContain("As of today");
     expect(t).toContain("3 items are waiting in all");
   });
-  it("has all eight cards", () => {
+  it("has all seven cards", () => {
     const out = html(h(DashboardView, base()));
     for (const l of [
-      "Total Resorts",
       "Total Bookings",
       "Today&#x27;s Check-ins",
       "Today&#x27;s Check-outs",
@@ -179,15 +149,6 @@ describe("dashboard view", () => {
       "Pending Amount",
     ])
       expect(out).toContain(`aria-label="${l}"`);
-  });
-  it("resorts: a table for tablet and up, cards for phones", () => {
-    const out = html(h(DashboardView, base()));
-    expect(out).toMatch(
-      /data-testid="resort-table"[^>]*>|class="hidden overflow-x-auto sm:block"/,
-    );
-    expect(out).toContain("hidden overflow-x-auto sm:block");
-    expect(out).toContain("grid gap-3 sm:hidden");
-    expect(out).toContain("Resort B");
   });
   it("empty states and quiet alerts", () => {
     const t = text(html(h(DashboardView, base())));
@@ -200,7 +161,7 @@ describe("dashboard view", () => {
     const out = html(
       h(
         DashboardView,
-        base({ resorts: { ok: false }, summary: { ok: false } }),
+        base({ summary: { ok: false }, bookings: { ok: false } }),
       ),
     );
     expect(out.match(/Try again/g)!.length).toBe(2);
@@ -235,15 +196,5 @@ describe("dashboard view", () => {
     );
     expect(text(out)).toContain("Approved");
     expect(text(out)).toContain("Self-approved");
-    expect(text(out)).toContain("Resort A");
-  });
-  it("period form keeps the chosen resort", () => {
-    const f = parseDashboardFilter(
-      { resort: "123e4567-e89b-42d3-a456-426614174000" },
-      "2026-11-12",
-    );
-    expect(html(h(DashboardView, base({ filter: f })))).toContain(
-      'name="resort" value="123e4567-e89b-42d3-a456-426614174000"',
-    );
   });
 });

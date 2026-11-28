@@ -98,10 +98,10 @@ describe("the PDF never calculates money (PDFS-05..)", () => {
 });
 
 describe("files and configuration (PDFS-08..)", () => {
-  it("PDFS-08: the retry job is scheduled every 10 minutes at the documented path", () => {
+  it("PDFS-08: the retry job is scheduled daily at the documented path (temporarily relaxed from every 10 minutes for the Vercel Hobby plan's cron frequency limit)", () => {
     const v = JSON.parse(read(path.join(process.cwd(), "vercel.json")));
     expect(v.crons).toEqual([
-      { path: "/api/cron/pdf-retry", schedule: "*/10 * * * *" },
+      { path: "/api/cron/pdf-retry", schedule: "0 0 * * *" },
     ]);
   });
   it("PDFS-09: the bundled fonts are shipped with the server functions", () => {

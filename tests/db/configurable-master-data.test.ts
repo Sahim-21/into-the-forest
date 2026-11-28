@@ -434,7 +434,7 @@ describe("CFG-CO: C/O categories and names are configured by Managers and Owners
     );
     expect(await booking(b.id)).toMatchObject({
       co_category_name: "Agent",
-      stay_type_name: "Resort Stay",
+      stay_type_name: "2-Sharing",
       co_name: "Test Agent",
     });
     // a direct insert cannot invent them either
@@ -471,7 +471,7 @@ describe("CFG-CO: C/O categories and names are configured by Managers and Owners
       co_category_name: "Agent",
       co_mode: "listed",
       co_name: "Test Agent",
-      stay_type_name: "Resort Stay",
+      stay_type_name: "2-Sharing",
     });
   });
 
@@ -571,24 +571,19 @@ describe("CFG-CO: C/O categories and names are configured by Managers and Owners
 
 // ===================================================================== RESORTS
 describe("CFG-RES: resorts are configured by Managers and Owners", () => {
-  it("CFG-RES-01: the four starting resorts are placeholders, not special: not hard-coded anywhere", async () => {
+  it("CFG-RES-01: the starting resort is a placeholder, not special: not hard-coded anywhere", async () => {
     const rows = await q<{ code: string; name: string }>(
-      `select code, name from public.resorts where code like 'SR_' order by code`,
+      `select code, name from public.resorts where code = 'ITF'`,
     );
-    expect(rows).toEqual([
-      { code: "SR1", name: "Sample Resort One" },
-      { code: "SR2", name: "Sample Resort Two" },
-      { code: "SR3", name: "Sample Resort Three" },
-      { code: "SR4", name: "Sample Resort Four" },
-    ]);
-    // they can be used straight away like any other resort
+    expect(rows).toEqual([{ code: "ITF", name: "Into the Forest Resort" }]);
+    // it can be used straight away like any other resort
     const id = (
       await q<{ id: string }>(
-        `select id from public.resorts where code = 'SR1'`,
+        `select id from public.resorts where code = 'ITF'`,
       )
     )[0].id;
     const b = await newBooking({ resort_id: id });
-    expect(b.booking_code).toMatch(/^SR1-\d{4}-000001$/);
+    expect(b.booking_code).toMatch(/^ITF-\d{4}-000001$/);
   });
 
   it("CFG-RES-02: a Manager and an Owner can add as many resorts as they need", async () => {

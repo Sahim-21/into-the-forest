@@ -116,7 +116,6 @@ describe("the month page (M7V-01..)", () => {
       `href="/calendar?month=2026-04&amp;resort=${RESORT}"`,
     );
     expect(out).toContain(`href="/calendar/2026-03-10?resort=${RESORT}"`);
-    expect(text(out)).toContain("Test Resort Alpha");
     const first = view({ month: { year: 1990, month: 1 } });
     expect(first).not.toContain("month=1989-12");
     expect(first).toContain("pointer-events-none");
@@ -235,7 +234,6 @@ describe("the day page (M7V-07..)", () => {
     const t = text(out);
     expect(t).toContain("AAA-2026-000001");
     expect(t).toContain("Asha Rao · 9811100001");
-    expect(t).toContain("Test Resort Alpha");
     expect(t).toContain("Confirmed");
     expect(t).toContain("Pending on this booking: ₹1,000");
     expect(out).toContain('href="/bookings/b1"');
@@ -389,7 +387,6 @@ describe("the day page (M7V-07..)", () => {
     expect(withResort).toContain(
       `href="/calendar/2026-03-09?resort=${RESORT}"`,
     );
-    expect(text(withResort)).toContain("Test Resort Alpha");
   });
 });
 
@@ -634,7 +631,6 @@ describe("Activity page (M7V-19..)", () => {
     expect(out).toContain('href="/payments/p1"');
     expect(t).toContain("What changed (1)");
     expect(t).toContain("Status Waiting for Approval Approved");
-    expect(t).toContain("Test Resort Alpha");
     expect(t).toContain("Booking AAA-2026-000001");
   });
   it("M7V-20: no raw identifiers are shown anywhere (who-did-it ids are hidden)", () => {

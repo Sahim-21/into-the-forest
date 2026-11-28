@@ -87,7 +87,7 @@ export async function setupWorld(): Promise<World> {
     );
   });
   const [{ id: stayTypeId }] = await db.q<{ id: number }>(
-    `select id from public.stay_types where name = 'Resort Stay'`,
+    `select id from public.stay_types where name = '2-Sharing'`,
   );
 
   return {
