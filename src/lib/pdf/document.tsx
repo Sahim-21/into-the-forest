@@ -14,7 +14,7 @@ import type { Pair, PdfModel, Table } from "@/lib/pdf/model";
  * The booking PDF layout (A4, portrait). It only DRAWS the strings the model holds; it never formats money or dates
  * and never calculates anything. Noto Sans is bundled (src/lib/pdf/fonts, SIL Open Font License) because the standard
  * PDF fonts have no ₹ sign. Long words are given break points so a long guest name or note wraps instead of running
- * off the page; table rows are never split across two pages; every page has the disclaimer, the version and the page
+ * off the page; table rows are never split across two pages; every page has the disclaimer, the time it was made and the page
  * number at the bottom.
  */
 const FONT_DIR = path.join(process.cwd(), "src", "lib", "pdf", "fonts");

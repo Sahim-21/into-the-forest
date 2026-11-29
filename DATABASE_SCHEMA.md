@@ -625,6 +625,8 @@ Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+
 
 Checked on 2026-11-28 after applying: the hosted definitions equal a local rebuild of migrations 1 to 28 (line endings and NOT NULL catalog entries ignored); 22 tables, 127 functions; row counts unchanged. The hosted project had no migration history table; migrations 1 to 25 were recorded as applied first.
 
+**PDFs are no longer stored (owner decision, 2026-11-29).** The app draws a booking's PDF when it is asked for (`/api/bookings/[id]/pdf`, using `pdf_booking_data`) and keeps no file. The `booking-pdfs` bucket, `booking_pdf_versions` and the PDF job functions stay in the database unused; the database still writes a `pdf_jobs` row after each change.
+
 ## 5d. M7: calendar, old records and activity functions (migration 24, 2026-11-14; found on hosted 2026-11-28)
 No table, view, policy or trigger changed. Four read-only functions: SECURITY INVOKER (they run with the caller's rights, so row-level security applies), empty `search_path`, executable by `authenticated` only, active users only (`NOT_ALLOWED` otherwise), no dynamic SQL. All dates are IST. Money comes from the existing sources; nothing is recalculated.
 | Function | What it returns |

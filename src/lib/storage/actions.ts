@@ -184,30 +184,6 @@ export async function proofDownloadUrl(proofId: string): Promise<UrlResult> {
   };
 }
 
-/** A 60-second link to one saved booking PDF version. */
-export async function bookingPdfUrl(versionId: string): Promise<UrlResult> {
-  await requireUser();
-  if (!isUuid(versionId))
-    return { ok: false, message: "That file was not found." };
-  const supabase = await createClient();
-  const { data: row } = await supabase
-    .from("booking_pdf_versions")
-    .select("storage_path")
-    .eq("id", versionId)
-    .maybeSingle();
-  if (!row) return { ok: false, message: "That file was not found." };
-  const { data, error } = await supabase.storage
-    .from("booking-pdfs")
-    .createSignedUrl(row.storage_path as string, SIGNED_URL_SECONDS);
-  if (error || !data)
-    return { ok: false, message: "We could not open that file." };
-  return {
-    ok: true,
-    url: data.signedUrl,
-    expiresInSeconds: SIGNED_URL_SECONDS,
-  };
-}
-
 // -------------------------------------------------------------------- logos
 export async function prepareLogoUpload(
   resortId: string,

@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { Download, Lock } from "lucide-react";
 import { BookingStatusBadge } from "@/components/app/booking-status";
 import { DateText } from "@/components/app/date-text";
 import { Money } from "@/components/app/money";
 import { EmptyState, ErrorState } from "@/components/app/states";
-import { PdfTab } from "@/components/app/pdf/pdf-tab";
-import { DownloadPdfButton } from "@/components/app/pdf/pdf-actions";
 import { MoneyTable } from "@/components/app/payments/money-views";
 import type { MoneyRow } from "@/lib/payments/data";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,7 +21,6 @@ export const TABS = [
   { key: "details", label: "Details" },
   { key: "payments", label: "Payments & Refunds" },
   { key: "plan", label: "Payment Plan" },
-  { key: "pdfs", label: "PDFs" },
   { key: "history", label: "History" },
 ] as const;
 export type TabKey = (typeof TABS)[number]["key"];
@@ -506,9 +503,15 @@ export function BookingView({
             {b.booking_code}
           </h1>
           <BookingStatusBadge status={status} />
-          {d.pdfs[0] ? (
-            <DownloadPdfButton versionId={d.pdfs[0].id} label="Download PDF" />
-          ) : null}
+          {/* made at the moment it is asked for; nothing is kept */}
+          <a
+            href={`/api/bookings/${b.id}/pdf`}
+            download
+            className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Download PDF
+          </a>
         </div>
         <p className="text-muted-foreground">
           {d.resort ? d.resort.name : "Resort"} · {b.guest_name} ·{" "}
@@ -591,7 +594,6 @@ export function BookingView({
       {tab === "plan" ? (
         <PlanTab d={d} today={today} showReplaced={showReplaced} />
       ) : null}
-      {tab === "pdfs" ? <PdfTab d={d} /> : null}
       {tab === "history" ? (
         d.timeline.length === 0 ? (
           <EmptyState title="No history yet">

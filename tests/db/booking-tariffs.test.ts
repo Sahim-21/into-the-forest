@@ -137,7 +137,6 @@ describe("several tariffs in one booking (TAR-..)", () => {
       q<{ r: unknown }>(`select public.pdf_booking_data($1) as r`, [id]),
     );
     const model = buildModel(parsePdfData(r), {
-      version: 1,
       generatedAt: new Date(),
     });
     const text = JSON.stringify(model);

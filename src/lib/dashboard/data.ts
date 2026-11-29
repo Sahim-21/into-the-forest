@@ -110,7 +110,7 @@ export async function loadAlerts(f: DashboardFilter): Promise<Part<Alerts>> {
       overdueBookings: r.overdue_bookings,
       overduePaise: r.overdue_paise,
       selfApproved: 0, // no approval step: not worth an alert
-      failedPdfs: r.failed_pdfs,
+      failedPdfs: 0, // PDFs are made when asked for: nothing waits in a queue
       backupAt: r.backup_at ?? null,
       backupOld: r.backup_old,
     };

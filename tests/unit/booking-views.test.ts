@@ -22,10 +22,6 @@ vi.mock("@/lib/bookings/actions", () => ({
   verifyPlanAction: vi.fn(),
 }));
 
-vi.mock("@/lib/pdf/actions", () => ({
-  pdfDownloadAction: vi.fn(),
-  regeneratePdfAction: vi.fn(),
-}));
 vi.mock("@/lib/payments/actions", () => ({
   addMoneyAction: vi.fn(),
   updateWaitingAction: vi.fn(),
@@ -381,8 +377,6 @@ function detail(
     createdByName: "Ramesh Kumar",
     updatedByName: "Ramesh Kumar",
     cancelledByName: null,
-    pdfs: [],
-    pdfJobs: [],
   };
 }
 const view = (
@@ -504,23 +498,22 @@ describe("booking page (VW-07..)", () => {
     expect(t).toContain("Plan versions");
     expect(t).not.toContain("Overdue");
   });
-  it("VW-13: tabs: five, the Payments and PDFs tabs are honest placeholders, History shows the timeline", () => {
+  it("VW-13: tabs: four, a Download PDF link that makes the file when pressed, History shows the timeline", () => {
     const base = detail();
     const t = text(view(base));
     for (const l of [
       "Details",
       "Payments & Refunds",
       "Payment Plan",
-      "PDFs",
       "History",
     ])
       expect(t).toContain(l);
+    expect(t).not.toContain("PDFs");
+    expect(view(base)).toMatch(/href="\/api\/bookings\/[^"]+\/pdf"/);
     // M5: the Payments & Refunds tab is real (see VW-13b); only the PDFs tab is still a placeholder
     expect(
       text(view(base, "payments", { money: { payments: [], refunds: [] } })),
     ).toContain("No payments yet");
-    // M6: the PDFs tab is real (see tests/unit/pdf-views.test.ts); with no version yet it says so
-    expect(text(view(base, "pdfs"))).toContain("No PDF yet");
     expect(text(view(base, "history"))).toContain(
       "Ramesh Kumar created the booking.",
     );

@@ -20,7 +20,6 @@ import {
   upsertProvider,
 } from "@/lib/db/actions";
 import type { Result } from "@/lib/db/call";
-import { schedulePdf } from "@/lib/pdf/schedule";
 import { createClient } from "@/lib/supabase/server";
 import { todayIst } from "@/lib/dates";
 import {
@@ -127,7 +126,6 @@ export async function createBookingAction(
   else r = await createBooking(payload, plan, idempotencyKey);
   if (!r.ok) return asFail(r);
   const d = r.data as { id: string; booking_code: string; duplicate?: boolean };
-  schedulePdf(d.id);
   revalidatePath("/bookings");
   revalidatePath("/pending");
   revalidatePath("/dashboard");
@@ -220,7 +218,6 @@ export async function updateBookingAction(
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${bookingId}`);
   const d = r.data as { version?: number };
-  schedulePdf(bookingId);
   return {
     ok: true,
     version: d.version ?? expectedVersion + 1,
@@ -258,7 +255,6 @@ export async function setStatusAction(input: unknown): Promise<ActionResult> {
   if (!r.ok) return asFail(r);
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${p.data.bookingId}`);
-  schedulePdf(p.data.bookingId);
   return { ok: true, message: "The status was changed." };
 }
 
@@ -348,7 +344,6 @@ export async function cancelBookingAction(
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${v.bookingId}`);
   revalidatePath("/refunds");
-  schedulePdf(v.bookingId);
   return {
     ok: true,
     message:
@@ -402,7 +397,6 @@ export async function changeChargeAction(
   );
   if (!r.ok) return asFail(r);
   revalidatePath(`/bookings/${v.bookingId}`);
-  schedulePdf(v.bookingId);
   return { ok: true, message: "The cancellation charge was changed." };
 }
 
@@ -430,7 +424,6 @@ export async function changePlanAction(input: unknown): Promise<ActionResult> {
   );
   if (!r.ok) return asFail(r);
   revalidatePath(`/bookings/${v.bookingId}`);
-  schedulePdf(v.bookingId);
   return { ok: true, message: "The payment plan was changed." };
 }
 

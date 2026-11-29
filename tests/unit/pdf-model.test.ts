@@ -14,8 +14,7 @@ import {
 const R = (rupees: number) => rupees * 100;
 
 const AT = new Date("2026-11-12T10:35:00Z"); // 4:05 PM in India
-const model = (d: PdfData = sample(), version = 1) =>
-  buildModel(d, { version, generatedAt: AT });
+const model = (d: PdfData = sample()) => buildModel(d, { generatedAt: AT });
 const pairs = (rows: { label: string; value: string }[]) =>
   Object.fromEntries(rows.map((r) => [r.label, r.value]));
 
@@ -45,19 +44,15 @@ describe("what the data must look like (PM-01..)", () => {
 });
 
 describe("the page content (PM-02..)", () => {
-  it("PM-02: header: resort, Booking ID, status, version and the generation time in India time, whatever the computer's zone", () => {
+  it("PM-02: header: resort, Booking ID, status and the generation time in India time, whatever the computer's zone", () => {
     const m = model();
     expect(m).toMatchObject({
       resortName: "Test Resort Alpha",
       code: "AAA-2026-000001",
       statusLabel: "Confirmed",
-      version: 1,
       cancelled: false,
     });
-    expect(m.generatedLine).toBe(
-      "Version 1 · Generated 12 Nov 2026, 4:05 PM IST",
-    );
-    expect(model(sample(), 7).generatedLine).toContain("Version 7");
+    expect(m.generatedLine).toBe("Generated 12 Nov 2026, 4:05 PM IST");
     expect(generatedText(new Date("2026-11-11T20:00:00Z"))).toBe(
       "12 Nov 2026, 1:30 AM IST",
     ); // across midnight in India
@@ -376,13 +371,10 @@ describe("missing and long values (PM-16..)", () => {
     ).toContain("y".repeat(200));
   });
   it("PM-18: download names contain only safe characters", () => {
-    expect(downloadName("AAA-2026-000001", 2)).toBe("AAA-2026-000001-v2.pdf");
-    expect(downloadName("../../etc/passwd", 1)).toBe("..-..-etc-passwd-v1.pdf");
-    expect(downloadName('a b\\c"d', 3)).toBe("a-b-c-d-v3.pdf");
-    expect(downloadName("", 0)).toBe("booking-v1.pdf");
-    expect(downloadName("x".repeat(100), 1)).toHaveLength(
-      60 + "-v1.pdf".length,
-    );
-    expect(downloadName("AAA", 1.9)).toBe("AAA-v1.pdf");
+    expect(downloadName("AAA-2026-000001")).toBe("AAA-2026-000001.pdf");
+    expect(downloadName("../../etc/passwd")).toBe("..-..-etc-passwd.pdf");
+    expect(downloadName('a b\\c"d')).toBe("a-b-c-d.pdf");
+    expect(downloadName("")).toBe("booking.pdf");
+    expect(downloadName("x".repeat(100))).toHaveLength(60 + ".pdf".length);
   });
 });

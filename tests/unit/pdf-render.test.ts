@@ -15,7 +15,7 @@ const FONTS = path.join(process.cwd(), "src", "lib", "pdf", "fonts");
 const render = (
   d = sample(),
   logo: Parameters<typeof renderBookingPdf>[1] = null,
-) => renderBookingPdf(buildModel(d, { version: 1, generatedAt: AT }), logo);
+) => renderBookingPdf(buildModel(d, { generatedAt: AT }), logo);
 const pages = (pdf: Buffer) =>
   (pdf.toString("latin1").match(/\/Type \/Page\b(?!s)/g) ?? []).length;
 
@@ -56,7 +56,7 @@ describe("a real PDF file (PR-01..)", () => {
       status: "approved" as const,
       self_approved: i % 7 === 0,
     }));
-    const m = buildModel(d, { version: 3, generatedAt: AT });
+    const m = buildModel(d, { generatedAt: AT });
     expect(m.payments.rows).toHaveLength(90);
     const pdf = await renderBookingPdf(m, null);
     expect(pages(pdf)).toBeGreaterThan(1);
@@ -150,7 +150,7 @@ describe("every printed character exists in the bundled font (PR-08)", () => {
     d.totals.refunds_waiting_paise = 100;
     d.booking.pricing_method = "per_person_per_night";
     d.booking.nights = 2;
-    const m = buildModel(d, { version: 12, generatedAt: AT });
+    const m = buildModel(d, { generatedAt: AT });
     const strings: string[] = [
       m.resortName,
       m.code,

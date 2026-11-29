@@ -193,7 +193,6 @@ export interface PdfModel {
   code: string;
   statusLabel: string;
   cancelled: boolean;
-  version: number;
   generatedLine: string;
   guestBlock: Pair[];
   stayBlock: Pair[];
@@ -214,11 +213,8 @@ const methodText = (method: string, provider: string | null) =>
   `${METHOD[method] ?? method}${provider ? ` · ${provider}` : ""}`;
 const signed = (p: number) => (p < 0 ? `−${formatPaise(-p)}` : formatPaise(p));
 
-/** Everything the PDF prints, as formatted strings. `version` and `generatedAt` are the only things not from the database data. */
-export function buildModel(
-  d: PdfData,
-  meta: { version: number; generatedAt: Date },
-): PdfModel {
+/** Everything the PDF prints, as formatted strings. `generatedAt` is the only thing not from the database data. */
+export function buildModel(d: PdfData, meta: { generatedAt: Date }): PdfModel {
   const b = d.booking;
   const c = d.cancellation;
   const perNight = b.pricing_method === "per_person_per_night";
@@ -311,8 +307,7 @@ export function buildModel(
     code: b.code,
     statusLabel: STATUS_LABEL[b.status],
     cancelled: c !== null,
-    version: meta.version,
-    generatedLine: `Version ${meta.version} · Generated ${generatedText(meta.generatedAt)}`,
+    generatedLine: `Generated ${generatedText(meta.generatedAt)}`,
     guestBlock: [
       { label: "Guest", value: orDash(d.guest.name) },
       { label: "Mobile", value: orDash(d.guest.mobile) },
@@ -402,8 +397,8 @@ export function buildModel(
   };
 }
 
-/** The stored name of a downloaded file: letters, digits, dot, dash and underscore only. */
-export function downloadName(code: string, version: number): string {
+/** A clean file name like "AAA-2026-000001.pdf", whatever the booking number holds. */
+export function downloadName(code: string): string {
   const safe = code.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 60) || "booking";
-  return `${safe}-v${Math.max(1, Math.trunc(version))}.pdf`;
+  return `${safe}.pdf`;
 }

@@ -20,24 +20,22 @@ const read = (p: string) => readFileSync(p, "utf8");
 const all = files(SRC);
 
 describe("secret key and client code (PDFS-01..)", () => {
-  it("PDFS-01: the secret-key client is imported only by the places SECURITY.md allows: user management, the one file-discard step and the PDF retry job", () => {
+  it("PDFS-01: the secret-key client is imported only by the places SECURITY.md allows: user management and the one file-discard step", () => {
     const users = all
       .filter((f) => /from "@\/lib\/supabase\/admin"/.test(read(f)))
       .map(rel);
     expect(users.sort()).toEqual(
       [
-        "src/app/api/cron/pdf-retry/route.ts",
         "src/lib/accounts/actions.ts",
         "src/lib/auth/actions.ts",
         "src/lib/storage/actions.ts",
       ].sort(),
     );
   });
-  it("PDFS-02: the PDF code that runs for people (actions, scheduling, pipeline, layout) never imports the secret-key client", () => {
+  it("PDFS-02: the PDF code that runs for people (download route, logo, layout) never imports the secret-key client", () => {
     for (const f of [
-      "src/lib/pdf/actions.ts",
-      "src/lib/pdf/schedule.ts",
-      "src/lib/pdf/pipeline.ts",
+      "src/app/api/bookings/[id]/pdf/route.ts",
+      "src/lib/pdf/logo.ts",
       "src/lib/pdf/render.tsx",
       "src/lib/pdf/document.tsx",
       "src/lib/pdf/model.ts",
@@ -51,19 +49,18 @@ describe("secret key and client code (PDFS-01..)", () => {
     for (const f of all.filter((x) => /^"use client"/.test(read(x)))) {
       const src = read(f);
       expect(src, rel(f)).not.toMatch(
-        /@\/lib\/pdf\/(render|document|pipeline|schedule|model)/,
+        /@\/lib\/pdf\/(render|document|logo|model)/,
       );
       expect(src, rel(f)).not.toMatch(
         /supabase\/(admin|server)|SUPABASE_SECRET_KEY|CRON_SECRET|react-pdf/,
       );
     }
   });
-  it("PDFS-04: the PDF code and the retry route write nothing to the console (nothing about a guest reaches a log)", () => {
+  it("PDFS-04: the PDF code and the download route write nothing to the console (nothing about a guest reaches a log)", () => {
     for (const f of all.filter(
       (x) =>
         rel(x).startsWith("src/lib/pdf/") ||
-        rel(x).startsWith("src/app/api/cron/") ||
-        rel(x).startsWith("src/components/app/pdf/"),
+        rel(x).startsWith("src/app/api/bookings/"),
     )) {
       expect(read(f), rel(f)).not.toMatch(
         /console\.(log|info|debug|warn|error)/,
@@ -85,33 +82,29 @@ describe("the PDF never calculates money (PDFS-05..)", () => {
     expect(src).not.toMatch(/_paise\s*[-+*/]\s*[a-z.]*_?paise/);
     expect(src).not.toMatch(/\.reduce\(/);
   });
-  it("PDFS-07: the browser cannot hand the PDF code a path, an amount or a hash: the actions take only a booking or a version id", () => {
-    const actions = read(path.join(SRC, "lib/pdf/actions.ts"));
-    for (const exported of actions.match(
-      /export async function \w+\([^)]*\)/g,
-    ) ?? [])
-      expect(exported).not.toMatch(/path|amount|total|paise|hash/i);
-    expect(read(path.join(SRC, "lib/pdf/schedule.ts"))).toMatch(
-      /schedulePdf\(bookingId: string\)/,
-    );
+  it("PDFS-07: the browser cannot hand the PDF code a path or an amount: the route takes only a booking id", () => {
+    const route = read(path.join(SRC, "app/api/bookings/[id]/pdf/route.ts"));
+    expect(route).toMatch(/_request: Request/);
+    expect(route).not.toMatch(/searchParams|\.json\(\)|formData/);
+    expect(route).toMatch(/isUuid\(id\)/);
   });
 });
 
 describe("files and configuration (PDFS-08..)", () => {
-  it("PDFS-08: the retry job is scheduled daily at the documented path (temporarily relaxed from every 10 minutes for the Vercel Hobby plan's cron frequency limit)", () => {
+  it("PDFS-08: no booking PDF is ever stored: nothing uploads one, saves a version or schedules a job", () => {
+    for (const f of all.filter((x) => !x.endsWith("database.types.ts"))) {
+      const src = read(f);
+      expect(src, rel(f)).not.toMatch(/register_pdf_version|claim_pdf_jobs/);
+      expect(src, rel(f)).not.toMatch(
+        /from\("booking-pdfs"\)[\s\S]{0,40}upload/,
+      );
+    }
     const v = JSON.parse(read(path.join(process.cwd(), "vercel.json")));
-    expect(v.crons).toEqual([
-      { path: "/api/cron/pdf-retry", schedule: "0 0 * * *" },
-    ]);
+    expect(v.crons).toBeUndefined();
   });
   it("PDFS-09: the bundled fonts are shipped with the server functions", () => {
     const cfg = read(path.join(process.cwd(), "next.config.ts"));
     expect(cfg).toMatch(/outputFileTracingIncludes/);
     expect(cfg).toMatch(/src\/lib\/pdf\/fonts/);
-  });
-  it("PDFS-10: the cron route compares the secret in constant time and does not export a runtime", () => {
-    const src = read(path.join(SRC, "app/api/cron/pdf-retry/route.ts"));
-    expect(src).toMatch(/timingSafeEqual/);
-    expect(src).not.toMatch(/export const runtime/);
   });
 });

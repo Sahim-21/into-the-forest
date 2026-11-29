@@ -9,16 +9,10 @@
 const PUBLIC_PATHS = ["/login", "/forgot-password"];
 /** Routes that must stay reachable by link (password-reset email, sign-out). */
 const PUBLIC_PREFIXES = ["/auth/"];
-/**
- * Called by a scheduler, which has no sign-in. Each of these checks its own secret (CRON_SECRET) and refuses everyone
- * else, so list exact addresses only, never a whole folder.
- */
-const SCHEDULED_PATHS = ["/api/cron/pdf-retry"];
 
 export function isPublicPath(pathname: string): boolean {
   return (
     PUBLIC_PATHS.includes(pathname) ||
-    SCHEDULED_PATHS.includes(pathname) ||
     PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))
   );
 }
