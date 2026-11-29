@@ -51,6 +51,15 @@ export const bookingFormSchema = z.object({
 export const saveNewBookingSchema = z.object({
   values: bookingFormSchema,
   idempotencyKey: uuid,
+  /** the money taken now; left out when there is no advance */
+  advance: z
+    .object({
+      amount: short(20),
+      method: z.enum(["cash", "upi", "card"]),
+      providerId: z.union([z.string().regex(/^\d{1,5}$/), z.literal("")]),
+      providerOther: short(60),
+    })
+    .optional(),
   /** sent only for a booking with two or more tariffs */
   lines: z
     .array(

@@ -44,6 +44,20 @@ export const createBookingLines = async (
     p_idem: idempotencyKey,
   });
 
+/** A new booking (one or several tariffs) and its advance, both or neither. */
+export const createBookingWithAdvance = async (
+  payload: Json,
+  plan: Json[],
+  payment: Json,
+  idempotencyKey: string,
+) =>
+  run("create_booking_with_advance", {
+    p_payload: payload,
+    p_plan: plan,
+    p_payment: payment,
+    p_idem: idempotencyKey,
+  });
+
 export const updateBooking = async (
   id: string,
   expectedVersion: number,

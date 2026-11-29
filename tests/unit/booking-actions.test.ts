@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   requireUser: vi.fn(),
   createBooking: vi.fn(),
+  createBookingWithAdvance: vi.fn(),
   updateBooking: vi.fn(),
   setBookingStatus: vi.fn(),
   cancelBooking: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock("@/lib/pdf/schedule", () => ({ schedulePdf: m.schedulePdf }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: m.requireUser }));
 vi.mock("@/lib/db/actions", () => ({
   createBooking: m.createBooking,
+  createBookingWithAdvance: m.createBookingWithAdvance,
   updateBooking: m.updateBooking,
   setBookingStatus: m.setBookingStatus,
   cancelBooking: m.cancelBooking,
@@ -125,6 +127,7 @@ beforeEach(() => {
 const dbCalls = () =>
   [
     m.createBooking,
+    m.createBookingWithAdvance,
     m.updateBooking,
     m.setBookingStatus,
     m.cancelBooking,
@@ -806,6 +809,50 @@ describe("guests, quick add, payment apps (ACT-U19..)", () => {
       name: "PhonePe",
       active: false,
     }); // unchecked box = switched off
+  });
+});
+
+describe("booking and advance in one step (ADV-..)", () => {
+  const advance = (over: Record<string, unknown> = {}) => ({
+    amount: "2000",
+    method: "upi",
+    providerId: "3",
+    providerOther: "",
+    ...over,
+  });
+  const save = (over: Record<string, unknown> = {}) =>
+    createBookingAction({
+      values: valid(),
+      idempotencyKey: KEY,
+      advance: advance(over),
+    });
+  it("ADV-01: one database call saves both, with the advance dated the booking date", async () => {
+    m.createBookingWithAdvance.mockResolvedValue({
+      ok: true,
+      data: { id: ID, booking_code: "AAA-2026-000001", duplicate: false },
+    });
+    expect(await save()).toMatchObject({ ok: true, id: ID });
+    expect(m.createBooking).not.toHaveBeenCalled();
+    expect(m.createBookingWithAdvance.mock.calls[0][2]).toEqual({
+      amount_paise: R(2000),
+      method: "upi",
+      provider_id: 3,
+      provider_other: null,
+      payment_date: valid().bookingDate,
+    });
+    expect(m.createBookingWithAdvance.mock.calls[0][3]).toBe(KEY);
+  });
+  it("ADV-02: no amount, or UPI without an app, saves nothing", async () => {
+    expect(await save({ amount: "0" })).toMatchObject({
+      ok: false,
+      errors: { advance: expect.any(String) },
+    });
+    expect(await save({ providerId: "" })).toMatchObject({
+      ok: false,
+      errors: { provider: expect.any(String) },
+    });
+    expect((await save({ method: "cheque" })).ok).toBe(false);
+    expect(dbCalls()).toBe(0);
   });
 });
 

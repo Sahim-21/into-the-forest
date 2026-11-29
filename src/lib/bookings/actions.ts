@@ -10,6 +10,7 @@ import {
   changeCancellationCharge,
   createBooking,
   createBookingLines,
+  createBookingWithAdvance,
   planPreview,
   setBookingStatus,
   setPaymentSchedule,
@@ -83,25 +84,53 @@ export async function createBookingAction(
   await requireUser();
   const p = saveNewBookingSchema.safeParse(input);
   if (!p.success) return zodFail(p.error);
-  const { values, lines, idempotencyKey } = p.data;
-  let r;
+  const { values, lines, advance, idempotencyKey } = p.data;
+  const paid = advance ? rupees(advance.amount, null) : null;
+  if (advance) {
+    if (!paid || "error" in paid || paid.paise <= 0)
+      return fail(CHECK, { advance: "Please enter a valid advance amount." });
+    if (advance.method !== "cash" && advance.providerId === "")
+      return fail(CHECK, {
+        provider: "Please choose the payment app or card type.",
+      });
+  }
+  let built;
   if (lines) {
     const checked = linesBooking(values, lines);
     if (!checked.ok)
       return fail(CHECK, checked.errors as Record<string, string>);
-    const { payload, plan } = checked.booking;
-    r = await createBookingLines(payload, plan, idempotencyKey);
+    built = checked.booking;
   } else {
     const errors = validateBooking(values, { mode: "create" });
     if (Object.keys(errors).length > 0)
       return fail(CHECK, errors as Record<string, string>);
-    const { payload, plan } = buildPayload(values, "create");
-    r = await createBooking(payload, plan, idempotencyKey);
+    built = buildPayload(values, "create");
   }
+  const { payload, plan } = built;
+  let r;
+  if (advance && paid && "paise" in paid)
+    // saved together: if the money cannot be recorded, no booking is made either
+    r = await createBookingWithAdvance(
+      payload,
+      plan,
+      {
+        amount_paise: paid.paise,
+        method: advance.method,
+        provider_id:
+          advance.method === "cash" ? null : Number(advance.providerId),
+        provider_other: advance.providerOther.trim() || null,
+        payment_date: values.bookingDate,
+      },
+      idempotencyKey,
+    );
+  else if (lines) r = await createBookingLines(payload, plan, idempotencyKey);
+  else r = await createBooking(payload, plan, idempotencyKey);
   if (!r.ok) return asFail(r);
   const d = r.data as { id: string; booking_code: string; duplicate?: boolean };
   schedulePdf(d.id);
   revalidatePath("/bookings");
+  revalidatePath("/pending");
+  revalidatePath("/dashboard");
   return {
     ok: true,
     id: d.id,

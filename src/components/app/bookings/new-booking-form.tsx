@@ -29,6 +29,7 @@ import {
   type TariffLine,
 } from "@/lib/bookings/new-booking";
 import { formatPaise } from "@/lib/money";
+import type { ProviderChoice } from "@/lib/payments/form";
 import { cn } from "@/lib/utils";
 
 const PAYMENT_TYPES = [
@@ -129,14 +130,16 @@ function Field({
  *
  * Saving uses the same server action as before. Two things on this screen go further than the database does today:
  * - two or more tariff lines are saved together as one booking (database function create_booking_lines);
- * - the advance is saved in the payment plan, and the Add Payment screen opens next so the money is really recorded.
- *   The balance has no payment type here: it stays in Pending and is paid off from there.
+ * - the advance is recorded as a payment in the same step as the booking (create_booking_with_advance), so there is
+ *   nothing more to press. The balance has no payment type here: it stays in Pending and is paid off from there.
  */
 export function NewBookingForm({
   options,
+  providers = [],
   initial,
 }: {
   options: FormOptions;
+  providers?: ProviderChoice[];
   initial: BookingFormValues;
 }) {
   const router = useRouter();
@@ -147,6 +150,8 @@ export function NewBookingForm({
   const [nextKey, setNextKey] = useState(1);
   const [advance, setAdvance] = useState("");
   const [paymentType, setPaymentType] = useState<PaymentType | "">("");
+  const [providerId, setProviderId] = useState("");
+  const [providerOther, setProviderOther] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -165,6 +170,9 @@ export function NewBookingForm({
   const totals = bookingTotals(lines, days, v, advance);
   const severalLines = lines.length > 1;
   const hasAdvance = (totals.advancePaise ?? 0) > 0;
+  const needsProvider = paymentType === "upi" || paymentType === "card";
+  const otherProvider =
+    providers.find((p) => String(p.id) === providerId)?.name === "Other";
 
   // guests who already have this mobile number: "Use this guest"
   const canSuggest = !v.guestId && v.guestMobile.replace(/\D/g, "").length >= 5;
@@ -217,6 +225,8 @@ export function NewBookingForm({
     if (totals.advanceProblem) errs.advance = totals.advanceProblem;
     if (hasAdvance && paymentType === "")
       errs.paymentType = "Please choose how the advance was paid.";
+    if (hasAdvance && needsProvider && !providerId)
+      errs.provider = "Please choose the payment app or card type.";
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       setMessage(
@@ -236,20 +246,23 @@ export function NewBookingForm({
         values,
         idempotencyKey: idemKey,
         ...(severalLines ? { lines: sent } : {}),
+        ...(hasAdvance && paymentType !== ""
+          ? {
+              advance: {
+                amount: paiseText(totals.advancePaise!),
+                method: paymentType,
+                providerId: needsProvider ? providerId : "",
+                providerOther: needsProvider ? providerOther : "",
+              },
+            }
+          : {}),
       });
       if (!res.ok) {
         setMessage(res.message);
         if (res.errors) setErrors(res.errors);
         return;
       }
-      if (hasAdvance) {
-        const q = new URLSearchParams({
-          booking: res.id,
-          amount: paiseText(totals.advancePaise!),
-          method: paymentType,
-        });
-        router.push(`/payments/new?${q.toString()}`);
-      } else router.push(`/bookings/${res.id}?saved=1`);
+      router.push(`/bookings/${res.id}?saved=1`);
     });
   }
 
@@ -628,14 +641,61 @@ export function NewBookingForm({
               className={field}
             />
           </Field>
-          <PaymentTypePicker
-            name="paymentType"
-            label="Advance paid by"
-            value={paymentType}
-            onChange={setPaymentType}
-            error={errors.paymentType}
-            className="sm:col-start-3 sm:row-start-1"
-          />
+          <div className="grid content-start gap-2 sm:col-start-3 sm:row-start-1">
+            <PaymentTypePicker
+              name="paymentType"
+              label="Advance paid by"
+              value={paymentType}
+              onChange={(choice) => {
+                setPaymentType(choice);
+                setProviderId("");
+                setProviderOther("");
+              }}
+              error={errors.paymentType}
+            />
+            {needsProvider ? (
+              <>
+                <select
+                  id="provider"
+                  aria-label={
+                    paymentType === "upi" ? "Payment app" : "Card type"
+                  }
+                  value={providerId}
+                  onChange={(e) => setProviderId(e.target.value)}
+                  aria-invalid={invalid("provider")}
+                  className={select}
+                >
+                  <option value="">
+                    {paymentType === "upi"
+                      ? "Choose payment app"
+                      : "Choose card type"}
+                  </option>
+                  {providers
+                    .filter((p) => p.method === paymentType && p.active)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+                {otherProvider ? (
+                  <Input
+                    aria-label="Name of the payment app or card"
+                    placeholder="Name of the payment app or card"
+                    value={providerOther}
+                    maxLength={60}
+                    onChange={(e) => setProviderOther(e.target.value)}
+                    className={field}
+                  />
+                ) : null}
+                {errors.provider ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {errors.provider}
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+          </div>
           <div className="grid content-start gap-1 sm:col-start-2 sm:row-start-2">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm leading-none font-medium">Balance</span>

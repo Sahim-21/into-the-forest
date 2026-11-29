@@ -108,7 +108,7 @@ export const DB_ERROR_MESSAGES: Record<string, string> = {
   REFUND_CHANGED_DURING_DECISION:
     "A refund cannot be edited while it is being approved or rejected.",
   REFUND_TOO_LARGE:
-    "That is more than can be refunded now. A running booking can only refund what was paid above the amount due; a cancelled booking can refund the received money held. Refunds waiting for approval count too.",
+    "That is more than can be refunded now. A running booking can only refund what was paid above the amount due; a cancelled booking can refund the received money held.",
   REFUND_NOT_ALLOWED:
     "This booking has not been overpaid, so there is nothing to refund.",
   REVERSAL_EXCEEDS_REFUNDS:

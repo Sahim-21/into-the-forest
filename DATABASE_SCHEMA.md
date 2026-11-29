@@ -621,6 +621,7 @@ Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+
 - **26:** `record_payment` and `record_refund` add and approve in one step (the app uses these); a screenshot or receipt is required for cheques only.
 - **27:** table `booking_tariffs`, column `bookings.tariff_lines`, function `create_booking_lines`; the check `bookings_base_formula` was replaced (approved by the owner); `pdf_booking_data` lists the tariffs.
 - **28:** `cancel_with_refund` cancels a booking and records the refund in one transaction.
+- **29 (applied to hosted 2026-11-28; hosted then equalled a local rebuild of migrations 1 to 29, 128 functions):** `create_booking_with_advance` saves a booking and records its advance in one transaction.
 
 Checked on 2026-11-28 after applying: the hosted definitions equal a local rebuild of migrations 1 to 28 (line endings and NOT NULL catalog entries ignored); 22 tables, 127 functions; row counts unchanged. The hosted project had no migration history table; migrations 1 to 25 were recorded as applied first.
 

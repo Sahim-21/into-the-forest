@@ -1965,6 +1965,15 @@ export type Database = {
         Args: { p_idem: string; p_payload: Json; p_plan: Json };
         Returns: Json;
       };
+      create_booking_with_advance: {
+        Args: {
+          p_idem: string;
+          p_payload: Json;
+          p_payment: Json;
+          p_plan: Json;
+        };
+        Returns: Json;
+      };
       create_booking_lines: {
         Args: { p_idem: string; p_payload: Json; p_plan: Json };
         Returns: Json;

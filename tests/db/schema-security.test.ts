@@ -150,6 +150,7 @@ describe("Row Level Security and privileges (SEC-01..05)", () => {
       "complete_password_change",
       "create_booking",
       "create_booking_lines",
+      "create_booking_with_advance",
       "dashboard_alerts",
       "dashboard_by_date",
       "dashboard_by_resort",
