@@ -106,6 +106,17 @@ describe("where a visitor may go", () => {
     expect(proxyRedirect("/login", "", false)).toBeNull();
     expect(proxyRedirect("/users", "", true)).toBeNull();
   });
+  it("AUTH-U9b: the scheduled PDF job is not sent to sign in (it checks its own secret); nothing near it is opened", () => {
+    expect(proxyRedirect("/api/cron/pdf-retry", "", false)).toBeNull();
+    for (const p of [
+      "/api/cron",
+      "/api/cron/",
+      "/api/cron/other",
+      "/api/cron/pdf-retry/more",
+      "/api/export/collection",
+    ])
+      expect(proxyRedirect(p, "", false)).not.toBeNull();
+  });
   it("AUTH-U10: 'next' cannot leave the app", () => {
     for (const bad of [
       "https://evil.example",
