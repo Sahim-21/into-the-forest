@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   METHODS,
   buildMoneyPayload,
+  checkSplit,
   emptyMoneyForm,
+  emptySplit,
   needsProof,
   needsProvider,
   proofLabel,
@@ -95,15 +97,21 @@ describe("proof rules (D3) (PF-01..)", () => {
 });
 
 describe("provider rules (PF-04..)", () => {
-  it("PF-04: UPI and Card need an app/card type that is switched on and belongs to the method", () => {
+  it("PF-04: UPI and Card need no app/card type (payments or refunds), but one given must be switched on and belong to the method", () => {
     expect(needsProvider("upi") && needsProvider("card")).toBe(true);
     expect(needsProvider("cash")).toBe(false);
-    expect(check(form({ method: "upi" }), "payment", 1).providerId).toBe(
-      "Please choose the payment app.",
-    );
-    expect(check(form({ method: "card" }), "payment", 1).providerId).toBe(
-      "Please choose the card type.",
-    );
+    expect(
+      check(form({ method: "upi" }), "refund", 1).providerId,
+    ).toBeUndefined();
+    expect(
+      check(form({ method: "card" }), "refund", 1).providerId,
+    ).toBeUndefined();
+    expect(
+      check(form({ method: "upi" }), "payment", 1).providerId,
+    ).toBeUndefined();
+    expect(
+      check(form({ method: "card" }), "payment", 1).providerId,
+    ).toBeUndefined();
     expect(
       check(form({ method: "upi", providerId: "4" }), "payment", 1).providerId,
     ).toBeTruthy(); // a card type for UPI
@@ -606,5 +614,33 @@ describe("shrinking photos and file checks (PF-27..)", () => {
         type: "application/pdf",
       }),
     ).toMatchObject({ ok: true });
+  });
+});
+
+describe("split payment (PF-SPLIT..)", () => {
+  it("PF-SPLIT-01: two or three filled boxes make the parts and their total", () => {
+    expect(checkSplit({ cash: "1000", upi: "3500", card: "" })).toEqual({
+      ok: true,
+      parts: [
+        { method: "cash", paise: 100000 },
+        { method: "upi", paise: 350000 },
+      ],
+      totalPaise: 450000,
+    });
+    const three = checkSplit({ cash: "1", upi: "2", card: "3.50" });
+    expect(three.ok && three.totalPaise).toBe(650);
+  });
+  it("PF-SPLIT-02: one box, a zero or a bad amount is refused in plain English", () => {
+    expect(checkSplit(emptySplit())).toEqual({
+      ok: false,
+      errors: { split: "Please enter the amount for at least two methods." },
+    });
+    expect(checkSplit({ cash: "500", upi: "", card: "" }).ok).toBe(false);
+    const zero = checkSplit({ cash: "500", upi: "0", card: "" });
+    expect(!zero.ok && zero.errors.split_upi).toBe(
+      "The amount must be more than zero.",
+    );
+    const bad = checkSplit({ cash: "abc", upi: "100", card: "" });
+    expect(!bad.ok && bad.errors.split_cash).toBeTruthy();
   });
 });

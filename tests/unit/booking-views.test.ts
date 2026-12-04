@@ -24,6 +24,7 @@ vi.mock("@/lib/bookings/actions", () => ({
 
 vi.mock("@/lib/payments/actions", () => ({
   addMoneyAction: vi.fn(),
+  addSplitPaymentAction: vi.fn(),
   updateWaitingAction: vi.fn(),
   decideAction: vi.fn(),
   addFilesAction: vi.fn(),

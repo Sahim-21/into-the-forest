@@ -1,29 +1,29 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  ProofUploader,
-  type UploadedFile,
-} from "@/components/app/payments/proof-uploader";
-import { addMoneyAction, updateWaitingAction } from "@/lib/payments/actions";
+  addMoneyAction,
+  addSplitPaymentAction,
+  updateWaitingAction,
+} from "@/lib/payments/actions";
 import {
-  METHODS,
   METHOD_LABELS,
+  PAYMENT_METHODS,
+  checkSplit,
+  emptySplit,
+  methodsFor,
   REFUND_QUICK_REASONS,
-  needsProvider,
-  proofLabel,
-  referenceLabel,
   validateMoney,
   type FormErrors,
   type Method,
   type MoneyFormValues,
   type ProviderChoice,
   type RefundFigures,
+  type SplitAmounts,
   refundHelp,
 } from "@/lib/payments/form";
 import { paiseText } from "@/lib/bookings/form";
@@ -80,33 +80,65 @@ export function MoneyForm({
 }) {
   const router = useRouter();
   const [v, setV] = useState<MoneyFormValues>(initial);
-  const [files, setFiles] = useState<UploadedFile[]>([]);
-  const [uploading, setUploading] = useState(false);
   const [editReason, setEditReason] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [idemKey] = useState(() => crypto.randomUUID());
+  // split payment: part in cash, the rest by UPI and/or card (Add Payment only)
+  const canSplit = kind === "payment" && mode === "create";
+  const [split, setSplit] = useState(false);
+  const [splitAmounts, setSplitAmounts] = useState<SplitAmounts>(emptySplit);
+  const [splitKeys] = useState(() => ({
+    cash: crypto.randomUUID(),
+    upi: crypto.randomUUID(),
+    card: crypto.randomUUID(),
+  }));
+  const splitTotal = (() => {
+    const c = checkSplit(splitAmounts);
+    return c.ok ? c.totalPaise : null;
+  })();
   const set = (patch: Partial<MoneyFormValues>) =>
     setV((x) => ({ ...x, ...patch }));
   const word = kind === "payment" ? "payment" : "refund";
-  const providerOptions = useMemo(
-    () =>
-      providers.filter(
-        (p) =>
-          p.method === v.method && (p.active || String(p.id) === v.providerId),
-      ),
-    [providers, v.method, v.providerId],
-  );
-  const chosenProvider = providers.find((p) => String(p.id) === v.providerId);
+
+  function submitSplit() {
+    const c = checkSplit(splitAmounts);
+    const errs: FormErrors = c.ok ? {} : { ...c.errors };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date))
+      errs.date = "Please enter the payment date.";
+    else if (v.date > today)
+      errs.date = "The payment date cannot be in the future.";
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setMessage(errs.split ?? "Please check the highlighted fields.");
+      return;
+    }
+    startTransition(async () => {
+      const res = await addSplitPaymentAction({
+        bookingId: booking.id,
+        amounts: splitAmounts,
+        date: v.date,
+        time: v.time,
+        idempotencyKeys: splitKeys,
+      });
+      if (!res.ok) {
+        setMessage(res.message);
+        if (res.errors) setErrors(res.errors);
+        return;
+      }
+      router.push(`/bookings/${booking.id}?tab=payments`);
+    });
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setMessage(null);
+    if (split) return submitSplit();
     const errs = validateMoney(v, {
       kind,
       today,
-      files: mode === "edit" ? 5 : files.length,
+      files: 0,
       providers,
     });
     if (mode === "edit" && editReason.trim().length < 5)
@@ -123,7 +155,7 @@ export function MoneyForm({
           ? await addMoneyAction({
               kind,
               values: v,
-              files: files.map(({ key, ...f }) => (void key, f)),
+              files: [],
               idempotencyKey: idemKey,
             })
           : await updateWaitingAction({
@@ -188,40 +220,47 @@ export function MoneyForm({
         </p>
       ) : null}
 
-      <div className="grid gap-1 sm:max-w-72">
-        <Label htmlFor="amount">Amount (₹)</Label>
-        <Input
-          id="amount"
-          inputMode="decimal"
-          value={v.amount}
-          onChange={(e) => set({ amount: e.target.value })}
-          aria-invalid={errors.amount ? true : undefined}
-          className={field}
-        />
-        {mode === "create" && kind === "payment" && booking.pendingPaise > 0 ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(field, "justify-self-start")}
-            onClick={() => set({ amount: paiseText(booking.pendingPaise) })}
-          >
-            Fill pending {formatPaise(booking.pendingPaise)}
-          </Button>
-        ) : null}
-        {mode === "create" &&
-        kind === "refund" &&
-        booking.refund.mostPaise > 0 ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={cn(field, "justify-self-start")}
-            onClick={() => set({ amount: paiseText(booking.refund.mostPaise) })}
-          >
-            Fill the most you can refund {formatPaise(booking.refund.mostPaise)}
-          </Button>
-        ) : null}
-        <Err text={errors.amount} />
-      </div>
+      {split ? null : (
+        <div className="grid gap-1 sm:max-w-72">
+          <Label htmlFor="amount">Amount (₹)</Label>
+          <Input
+            id="amount"
+            inputMode="decimal"
+            value={v.amount}
+            onChange={(e) => set({ amount: e.target.value })}
+            aria-invalid={errors.amount ? true : undefined}
+            className={field}
+          />
+          {mode === "create" &&
+          kind === "payment" &&
+          booking.pendingPaise > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={cn(field, "justify-self-start")}
+              onClick={() => set({ amount: paiseText(booking.pendingPaise) })}
+            >
+              Fill pending {formatPaise(booking.pendingPaise)}
+            </Button>
+          ) : null}
+          {mode === "create" &&
+          kind === "refund" &&
+          booking.refund.mostPaise > 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={cn(field, "justify-self-start")}
+              onClick={() =>
+                set({ amount: paiseText(booking.refund.mostPaise) })
+              }
+            >
+              Fill the most you can refund{" "}
+              {formatPaise(booking.refund.mostPaise)}
+            </Button>
+          ) : null}
+          <Err text={errors.amount} />
+        </div>
+      )}
 
       <div className="grid gap-2">
         <p className="font-medium">
@@ -232,59 +271,69 @@ export function MoneyForm({
           role="group"
           aria-label="Method"
         >
-          {METHODS.map((m: Method) => (
+          {methodsFor(initial.method).map((m: Method) => (
             <button
               key={m}
               type="button"
-              aria-pressed={v.method === m}
-              className={toggle(v.method === m)}
-              onClick={() =>
-                set({ method: m, providerId: "", providerOther: "" })
-              }
+              aria-pressed={!split && v.method === m}
+              className={toggle(!split && v.method === m)}
+              onClick={() => {
+                setSplit(false);
+                set({ method: m, providerId: "", providerOther: "" });
+              }}
             >
               {METHOD_LABELS[m]}
             </button>
           ))}
+          {canSplit ? (
+            <button
+              type="button"
+              aria-pressed={split}
+              className={toggle(split)}
+              onClick={() => {
+                setSplit(true);
+                setErrors({});
+              }}
+            >
+              Split
+            </button>
+          ) : null}
         </div>
         <Err text={errors.method} />
       </div>
 
-      {needsProvider(v.method) ? (
-        <div className="grid gap-1 sm:max-w-72">
-          <Label htmlFor="providerId">
-            {v.method === "upi" ? "Payment app" : "Card type"}
-          </Label>
-          <select
-            id="providerId"
-            value={v.providerId}
-            onChange={(e) =>
-              set({ providerId: e.target.value, providerOther: "" })
-            }
-            aria-invalid={errors.providerId ? true : undefined}
-            className="min-h-11 rounded-lg border bg-background px-2 text-base sm:text-sm"
-          >
-            <option value="">Choose…</option>
-            {providerOptions.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
+      {split ? (
+        <section className="grid gap-3" aria-label="Split payment">
+          <p className="text-sm text-muted-foreground">
+            Enter how much was paid each way. Leave a box empty if it was not
+            used.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PAYMENT_METHODS.map((m) => (
+              <div key={m} className="grid content-start gap-1">
+                <Label htmlFor={`split-${m}`}>{METHOD_LABELS[m]} (₹)</Label>
+                <Input
+                  id={`split-${m}`}
+                  inputMode="decimal"
+                  value={splitAmounts[m]}
+                  onChange={(e) =>
+                    setSplitAmounts((s) => ({ ...s, [m]: e.target.value }))
+                  }
+                  aria-invalid={errors[`split_${m}`] ? true : undefined}
+                  className={field}
+                />
+                <Err text={errors[`split_${m}`]} />
+              </div>
             ))}
-          </select>
-          <Err text={errors.providerId} />
-          {chosenProvider?.name === "Other" ? (
-            <>
-              <Label htmlFor="providerOther">Name of the app</Label>
-              <Input
-                id="providerOther"
-                value={v.providerOther}
-                maxLength={60}
-                onChange={(e) => set({ providerOther: e.target.value })}
-                className={field}
-              />
-              <Err text={errors.providerOther} />
-            </>
-          ) : null}
-        </div>
+          </div>
+          <p className="text-sm font-medium" data-testid="split-total">
+            Total {splitTotal === null ? "—" : formatPaise(splitTotal)}
+            {booking.pendingPaise > 0
+              ? ` of ${formatPaise(booking.pendingPaise)} pending`
+              : ""}
+          </p>
+          <Err text={errors.split} />
+        </section>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -315,18 +364,6 @@ export function MoneyForm({
           />
           <Err text={errors.time} />
         </div>
-      </div>
-
-      <div className="grid gap-1">
-        <Label htmlFor="reference">{referenceLabel(v.method, kind)}</Label>
-        <Input
-          id="reference"
-          value={v.reference}
-          maxLength={100}
-          onChange={(e) => set({ reference: e.target.value })}
-          className={field}
-        />
-        <Err text={errors.reference} />
       </div>
 
       {kind === "refund" ? (
@@ -361,31 +398,6 @@ export function MoneyForm({
         </div>
       ) : null}
 
-      {mode === "create" ? (
-        <ProofUploader
-          kind={kind}
-          bookingId={booking.id}
-          label={proofLabel(v.method, kind)}
-          files={files}
-          onChange={(f, busy) => (setFiles(f), setUploading(busy))}
-          error={errors.files}
-        />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Files are added or hidden on the {word} page.
-        </p>
-      )}
-
-      <div className="grid gap-1">
-        <Label htmlFor="remarks">Remarks (optional)</Label>
-        <Textarea
-          id="remarks"
-          value={v.remarks}
-          maxLength={500}
-          onChange={(e) => set({ remarks: e.target.value })}
-        />
-      </div>
-
       {mode === "edit" ? (
         <div className="grid gap-1">
           <Label htmlFor="editReason">Why are you changing it?</Label>
@@ -405,17 +417,15 @@ export function MoneyForm({
         <Button
           type="submit"
           className="min-h-12 px-6 text-base"
-          disabled={pending || uploading}
+          disabled={pending}
         >
           {pending
             ? "Saving…"
-            : uploading
-              ? "Uploading…"
-              : mode === "create"
-                ? kind === "payment"
-                  ? "Add Payment"
-                  : "Add Refund"
-                : "Save changes"}
+            : mode === "create"
+              ? kind === "payment"
+                ? "Add Payment"
+                : "Add Refund"
+              : "Save changes"}
         </Button>
         <Button
           type="button"

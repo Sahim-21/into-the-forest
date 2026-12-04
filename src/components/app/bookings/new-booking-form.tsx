@@ -29,7 +29,6 @@ import {
   type TariffLine,
 } from "@/lib/bookings/new-booking";
 import { formatPaise } from "@/lib/money";
-import type { ProviderChoice } from "@/lib/payments/form";
 import { cn } from "@/lib/utils";
 
 const PAYMENT_TYPES = [
@@ -135,11 +134,9 @@ function Field({
  */
 export function NewBookingForm({
   options,
-  providers = [],
   initial,
 }: {
   options: FormOptions;
-  providers?: ProviderChoice[];
   initial: BookingFormValues;
 }) {
   const router = useRouter();
@@ -150,8 +147,6 @@ export function NewBookingForm({
   const [nextKey, setNextKey] = useState(1);
   const [advance, setAdvance] = useState("");
   const [paymentType, setPaymentType] = useState<PaymentType | "">("");
-  const [providerId, setProviderId] = useState("");
-  const [providerOther, setProviderOther] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -170,9 +165,6 @@ export function NewBookingForm({
   const totals = bookingTotals(lines, days, v, advance);
   const severalLines = lines.length > 1;
   const hasAdvance = (totals.advancePaise ?? 0) > 0;
-  const needsProvider = paymentType === "upi" || paymentType === "card";
-  const otherProvider =
-    providers.find((p) => String(p.id) === providerId)?.name === "Other";
 
   // guests who already have this mobile number: "Use this guest"
   const canSuggest = !v.guestId && v.guestMobile.replace(/\D/g, "").length >= 5;
@@ -225,8 +217,6 @@ export function NewBookingForm({
     if (totals.advanceProblem) errs.advance = totals.advanceProblem;
     if (hasAdvance && paymentType === "")
       errs.paymentType = "Please choose how the advance was paid.";
-    if (hasAdvance && needsProvider && !providerId)
-      errs.provider = "Please choose the payment app or card type.";
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       setMessage(
@@ -251,8 +241,8 @@ export function NewBookingForm({
               advance: {
                 amount: paiseText(totals.advancePaise!),
                 method: paymentType,
-                providerId: needsProvider ? providerId : "",
-                providerOther: needsProvider ? providerOther : "",
+                providerId: "",
+                providerOther: "",
               },
             }
           : {}),
@@ -515,95 +505,34 @@ export function NewBookingForm({
           </Button>
           <details className="min-w-0 flex-1 open:basis-full">
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium">
-              More: email, extra charges, discount, remarks
+              More: extra charges, discount
             </summary>
             <div className="grid gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-4">
-              {v.guestId ? null : (
-                <Field
-                  id="guestEmail"
-                  label="Email"
-                  error={errors.guestEmail}
-                  className="sm:col-span-2"
-                >
-                  <Input
-                    id="guestEmail"
-                    type="email"
-                    value={v.guestEmail}
-                    onChange={(e) => set({ guestEmail: e.target.value })}
-                    aria-invalid={invalid("guestEmail")}
-                    className={field}
-                  />
-                </Field>
-              )}
-              <Field id="extra" label="Extra charges (₹)">
+              <Field
+                id="extra"
+                label="Extra charges (₹, optional)"
+                error={errors.extra}
+              >
                 <Input
                   id="extra"
                   inputMode="decimal"
                   value={v.extra}
                   onChange={(e) => set({ extra: e.target.value })}
+                  aria-invalid={invalid("extra")}
                   className={field}
                 />
               </Field>
-              <Field id="extraNote" label="Extra charges for">
-                <Input
-                  id="extraNote"
-                  value={v.extraNote}
-                  maxLength={200}
-                  onChange={(e) => set({ extraNote: e.target.value })}
-                  className={field}
-                />
-              </Field>
-              <Field id="discount" label="Discount (₹)">
+              <Field
+                id="discount"
+                label="Discount (₹, optional)"
+                error={errors.discount}
+              >
                 <Input
                   id="discount"
                   inputMode="decimal"
                   value={v.discount}
                   onChange={(e) => set({ discount: e.target.value })}
-                  className={field}
-                />
-              </Field>
-              <Field
-                id="finalOverride"
-                label="Change total to (₹)"
-                error={errors.finalOverride}
-              >
-                <Input
-                  id="finalOverride"
-                  inputMode="decimal"
-                  value={v.finalOverride}
-                  onChange={(e) =>
-                    set({
-                      finalOverride: e.target.value,
-                      changeFinal: e.target.value.trim() !== "",
-                    })
-                  }
-                  aria-invalid={invalid("finalOverride")}
-                  className={field}
-                />
-              </Field>
-              {v.changeFinal ? (
-                <Field
-                  id="adjustmentReason"
-                  label="Why is the total changed?"
-                  error={errors.adjustmentReason}
-                  className="sm:col-span-2"
-                >
-                  <Input
-                    id="adjustmentReason"
-                    value={v.adjustmentReason}
-                    maxLength={300}
-                    onChange={(e) => set({ adjustmentReason: e.target.value })}
-                    aria-invalid={invalid("adjustmentReason")}
-                    className={field}
-                  />
-                </Field>
-              ) : null}
-              <Field id="remarks" label="Remarks" className="sm:col-span-2">
-                <Input
-                  id="remarks"
-                  value={v.remarks}
-                  maxLength={1000}
-                  onChange={(e) => set({ remarks: e.target.value })}
+                  aria-invalid={invalid("discount")}
                   className={field}
                 />
               </Field>
@@ -646,55 +575,9 @@ export function NewBookingForm({
               name="paymentType"
               label="Advance paid by"
               value={paymentType}
-              onChange={(choice) => {
-                setPaymentType(choice);
-                setProviderId("");
-                setProviderOther("");
-              }}
+              onChange={setPaymentType}
               error={errors.paymentType}
             />
-            {needsProvider ? (
-              <>
-                <select
-                  id="provider"
-                  aria-label={
-                    paymentType === "upi" ? "Payment app" : "Card type"
-                  }
-                  value={providerId}
-                  onChange={(e) => setProviderId(e.target.value)}
-                  aria-invalid={invalid("provider")}
-                  className={select}
-                >
-                  <option value="">
-                    {paymentType === "upi"
-                      ? "Choose payment app"
-                      : "Choose card type"}
-                  </option>
-                  {providers
-                    .filter((p) => p.method === paymentType && p.active)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                </select>
-                {otherProvider ? (
-                  <Input
-                    aria-label="Name of the payment app or card"
-                    placeholder="Name of the payment app or card"
-                    value={providerOther}
-                    maxLength={60}
-                    onChange={(e) => setProviderOther(e.target.value)}
-                    className={field}
-                  />
-                ) : null}
-                {errors.provider ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {errors.provider}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
           </div>
           <div className="grid content-start gap-1 sm:col-start-2 sm:row-start-2">
             <div className="flex items-baseline justify-between gap-2">

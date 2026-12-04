@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   requireUser: vi.fn(),
   addPayment: vi.fn(),
   addRefund: vi.fn(),
+  addSplitPayment: vi.fn(),
   updateWaitingPayment: vi.fn(),
   updateWaitingRefund: vi.fn(),
   decidePayment: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("@/lib/auth/session", () => ({ requireUser: m.requireUser }));
 vi.mock("@/lib/db/actions", () => ({
   addPayment: m.addPayment,
   addRefund: m.addRefund,
+  addSplitPayment: m.addSplitPayment,
   updateWaitingPayment: m.updateWaitingPayment,
   updateWaitingRefund: m.updateWaitingRefund,
   decidePayment: m.decidePayment,
@@ -35,6 +37,7 @@ import {
   addCorrectionAction,
   addFilesAction,
   addMoneyAction,
+  addSplitPaymentAction,
   decideAction,
   hideFileAction,
   updateWaitingAction,
@@ -566,6 +569,72 @@ describe("files (PA-17..)", () => {
     ).toMatchObject({
       ok: false,
       message: expect.stringContaining("only for approved"),
+    });
+  });
+});
+
+describe("split payment (PA-SPLIT..)", () => {
+  const KEYS = {
+    cash: "88888888-8888-4888-8888-888888888881",
+    upi: "88888888-8888-4888-8888-888888888882",
+    card: "88888888-8888-4888-8888-888888888883",
+  };
+  const split = (amounts: Record<string, string>) =>
+    addSplitPaymentAction({
+      bookingId: BOOKING,
+      amounts: { cash: "", upi: "", card: "", ...amounts },
+      date: TODAY,
+      time: "",
+      idempotencyKeys: KEYS,
+    });
+  it("PA-SPLIT-01: cash and UPI go to the database together, one payment each with its own save key", async () => {
+    m.addSplitPayment.mockResolvedValue({
+      ok: true,
+      data: {
+        payments: [
+          { id: "p1", warnings: [] },
+          { id: "p2", warnings: [{ code: "ABOVE_AMOUNT_DUE" }] },
+        ],
+      },
+    });
+    const r = await split({ cash: "1000", upi: "3500" });
+    expect(r).toMatchObject({ ok: true, ids: ["p1", "p2"] });
+    expect(r.ok && r.warnings).toEqual(["ABOVE_AMOUNT_DUE"]);
+    const parts = m.addSplitPayment.mock.calls[0][0];
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toMatchObject({
+      idem: KEYS.cash,
+      payload: {
+        booking_id: BOOKING,
+        amount_paise: R(1000),
+        method: "cash",
+        provider_id: null,
+        payment_date: TODAY,
+      },
+    });
+    expect(parts[1]).toMatchObject({
+      idem: KEYS.upi,
+      payload: { amount_paise: R(3500), method: "upi", provider_id: null },
+    });
+    expect(m.addPayment).not.toHaveBeenCalled();
+  });
+  it("PA-SPLIT-02: only one part, or a future date, saves nothing", async () => {
+    expect((await split({ cash: "1000" })).ok).toBe(false);
+    const future = await addSplitPaymentAction({
+      bookingId: BOOKING,
+      amounts: { cash: "1", upi: "2", card: "" },
+      date: "2999-01-01",
+      time: "",
+      idempotencyKeys: KEYS,
+    });
+    expect(future.ok).toBe(false);
+    expect(m.addSplitPayment).not.toHaveBeenCalled();
+  });
+  it("PA-SPLIT-03: a database refusal is passed on and nothing is half-saved here", async () => {
+    m.addSplitPayment.mockResolvedValue({ ok: false, message: "No." });
+    expect(await split({ cash: "1", card: "2" })).toMatchObject({
+      ok: false,
+      message: "No.",
     });
   });
 });

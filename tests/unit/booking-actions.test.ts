@@ -456,7 +456,7 @@ describe("status, cancel, charge, plan (ACT-U12..)", () => {
       }),
     );
   });
-  it("ACT-U13c: a refund without an amount, or UPI without an app, saves nothing", async () => {
+  it("ACT-U13c: a refund without an amount, or by a method not offered, saves nothing (UPI needs no app)", async () => {
     m.planPreview.mockResolvedValue({
       ok: true,
       data: { ...preview, amount_due_paise: R(1000), to_plan_paise: R(1000) },
@@ -464,10 +464,6 @@ describe("status, cancel, charge, plan (ACT-U12..)", () => {
     expect(await cancel({ refund: refund({ amount: "0" }) })).toMatchObject({
       ok: false,
       errors: { refund: expect.any(String) },
-    });
-    expect(await cancel({ refund: refund({ providerId: "" }) })).toMatchObject({
-      ok: false,
-      errors: { provider: expect.any(String) },
     });
     expect((await cancel({ refund: refund({ method: "cheque" }) })).ok).toBe(
       false,
@@ -840,16 +836,23 @@ describe("booking and advance in one step (ADV-..)", () => {
     });
     expect(m.createBookingWithAdvance.mock.calls[0][3]).toBe(KEY);
   });
-  it("ADV-02: no amount, or UPI without an app, saves nothing", async () => {
+  it("ADV-02: no amount, or a method that is not offered, saves nothing", async () => {
     expect(await save({ amount: "0" })).toMatchObject({
       ok: false,
       errors: { advance: expect.any(String) },
     });
-    expect(await save({ providerId: "" })).toMatchObject({
-      ok: false,
-      errors: { provider: expect.any(String) },
-    });
     expect((await save({ method: "cheque" })).ok).toBe(false);
     expect(dbCalls()).toBe(0);
+  });
+  it("ADV-03: UPI or card without a payment app saves, with no app", async () => {
+    m.createBookingWithAdvance.mockResolvedValue({
+      ok: true,
+      data: { id: ID, booking_code: "AAA-2026-000001", duplicate: false },
+    });
+    expect(await save({ providerId: "" })).toMatchObject({ ok: true, id: ID });
+    expect(m.createBookingWithAdvance.mock.calls[0][2]).toMatchObject({
+      method: "upi",
+      provider_id: null,
+    });
   });
 });

@@ -2298,6 +2298,10 @@ export type Database = {
         Args: { p_files: Json; p_idem: string; p_payload: Json };
         Returns: Json;
       };
+      record_split_payment: {
+        Args: { p_parts: Json };
+        Returns: Json;
+      };
       record_reauth_failure: {
         Args: { p_action: string; p_actor: string; p_target: string };
         Returns: undefined;

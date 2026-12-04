@@ -19,11 +19,26 @@ export const METHOD_LABELS: Record<Method, string> = {
   other: "Other",
 };
 
+/**
+ * The methods offered when money is recorded (payments and refunds). Choosing one is all that is asked: no app, card
+ * type, reference, screenshot or remarks. Cheque and Other stay in METHODS so older records still show and filter.
+ */
+export const PAYMENT_METHODS = [
+  "cash",
+  "upi",
+  "card",
+] as const satisfies readonly Method[];
+/** The method buttons on a form; an older record keeps its own method so it can still be changed. */
+export const methodsFor = (current: Method | "" = ""): readonly Method[] =>
+  current === "" || (PAYMENT_METHODS as readonly Method[]).includes(current)
+    ? PAYMENT_METHODS
+    : [...PAYMENT_METHODS, current];
+
 /** A screenshot or receipt is REQUIRED for cheques only; optional for Cash, UPI, Card and Other. */
 export const PROOF_REQUIRED: readonly Method[] = ["cheque"];
 export const needsProof = (m: Method | ""): boolean =>
   m !== "" && PROOF_REQUIRED.includes(m);
-/** The app / card type is chosen for UPI and Card only. */
+/** The app / card type can be chosen for UPI and Card only (asked on refunds; payments do not ask for it). */
 export const needsProvider = (m: Method | ""): boolean =>
   m === "upi" || m === "card";
 
@@ -133,7 +148,8 @@ export function validateMoney(
       o.kind === "payment"
         ? "Please choose how the money was paid."
         : "Please choose how the money was sent back.";
-  if (needsProvider(v.method)) {
+  // the app / card type is not asked any more; one sent anyway (an older record) must still be valid
+  if (needsProvider(v.method) && v.providerId) {
     const p = o.providers.find((x) => String(x.id) === v.providerId);
     if (!v.providerId)
       e.providerId =
@@ -161,6 +177,42 @@ export function validateMoney(
   if (o.kind === "refund" && v.reason.trim().length < MIN_REASON)
     e.reason = "Please write the reason for the refund (at least 5 letters).";
   return e;
+}
+
+/** Split payment: part of the money by each of Cash, UPI and Card (rupees as typed; a blank box is not used). */
+export type SplitMethod = (typeof PAYMENT_METHODS)[number];
+export type SplitAmounts = Record<SplitMethod, string>;
+export const emptySplit = (): SplitAmounts => ({ cash: "", upi: "", card: "" });
+
+/**
+ * The parts of a split payment: two or three filled boxes, each more than zero. Returns the parts in paise with their
+ * total, or errors keyed by method (and "split" for the whole).
+ */
+export function checkSplit(s: SplitAmounts):
+  | {
+      ok: true;
+      parts: { method: SplitMethod; paise: number }[];
+      totalPaise: number;
+    }
+  | { ok: false; errors: FormErrors } {
+  const errors: FormErrors = {};
+  const parts: { method: SplitMethod; paise: number }[] = [];
+  for (const m of PAYMENT_METHODS) {
+    if (s[m].trim() === "") continue;
+    const a = rupees(s[m], null);
+    if ("error" in a) errors[`split_${m}`] = a.error;
+    else if (a.paise <= 0)
+      errors[`split_${m}`] = "The amount must be more than zero.";
+    else parts.push({ method: m, paise: a.paise });
+  }
+  if (Object.keys(errors).length === 0 && parts.length < 2)
+    errors.split = "Please enter the amount for at least two methods.";
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    parts,
+    totalPaise: parts.reduce((a, p) => a + p.paise, 0),
+  };
 }
 
 export interface MoneyPayload {

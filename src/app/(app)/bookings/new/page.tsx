@@ -6,7 +6,6 @@ import { loadFormOptions } from "@/lib/bookings/data";
 import { emptyForm } from "@/lib/bookings/form";
 import { defaultSourceId } from "@/lib/bookings/new-booking";
 import { isIsoDate, todayIst } from "@/lib/dates";
-import { loadProviderChoices } from "@/lib/payments/data";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Add booking" };
@@ -21,8 +20,6 @@ export default async function NewBookingPage({
   await requireUser();
   const sp = await searchParams;
   const options = await loadFormOptions();
-  // the payment apps and card types for the advance
-  const providers = await loadProviderChoices();
   const initial = emptyForm(todayIst());
   // "New booking for this guest" from a guest page
   const guestParam = Array.isArray(sp.guest) ? sp.guest[0] : sp.guest;
@@ -61,11 +58,7 @@ export default async function NewBookingPage({
   return (
     <main data-compact className="flex flex-1 flex-col gap-4 p-3 sm:p-4">
       {options.ok ? (
-        <NewBookingForm
-          options={options.data}
-          providers={providers}
-          initial={initial}
-        />
+        <NewBookingForm options={options.data} initial={initial} />
       ) : (
         <ErrorState
           title="The form could not be loaded"

@@ -13,7 +13,6 @@ import { allocateCoverage } from "@/lib/bookings/coverage";
 import type { BookingDetail } from "@/lib/bookings/data";
 import { METHOD_LABELS, type BookingStatus } from "@/lib/bookings/list";
 import { daysText } from "@/lib/bookings/form";
-import type { ProviderChoice } from "@/lib/payments/form";
 import { formatPaise } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -463,7 +462,6 @@ export function BookingView({
   d,
   tab,
   today,
-  providers = [],
   saved,
   showReplaced,
   money = null,
@@ -471,7 +469,6 @@ export function BookingView({
   d: BookingDetail;
   tab: TabKey;
   today: string;
-  providers?: ProviderChoice[];
   saved: boolean;
   showReplaced: boolean;
   /** this booking's payments and refunds (loaded only for the Payments & Refunds tab); null = not loaded or failed */
@@ -564,7 +561,6 @@ export function BookingView({
         }}
         locked={locked}
         today={today}
-        providers={providers}
       />
       <MoneyBox d={d} />
       <nav

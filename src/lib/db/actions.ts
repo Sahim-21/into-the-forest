@@ -186,6 +186,10 @@ export const addPayment = async (
     p_files: files,
     p_idem: idempotencyKey,
   });
+/** A split payment: two or three payments (different methods, same booking), all saved or none. */
+export const addSplitPayment = async (
+  parts: { payload: Json; idem: string }[],
+) => run("record_split_payment", { p_parts: parts });
 export const updateWaitingPayment = async (
   id: string,
   expectedVersion: number,

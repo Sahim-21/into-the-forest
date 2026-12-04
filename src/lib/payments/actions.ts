@@ -9,6 +9,7 @@ import {
   addPayment,
   addProofs,
   addRefund,
+  addSplitPayment,
   decidePayment,
   decideRefund,
   hideProof,
@@ -19,7 +20,10 @@ import type { Result } from "@/lib/db/call";
 import { loadProviderChoices } from "@/lib/payments/data";
 import {
   buildMoneyPayload,
+  checkSplit,
+  emptyMoneyForm,
   savedMessage,
+  warningText,
   validateMoney,
   type FormErrors,
   type MoneyFormValues,
@@ -139,6 +143,71 @@ export async function addMoneyAction(input: unknown): Promise<
       "paise" in amount
         ? savedMessage(kind, amount.paise, warnings)
         : undefined,
+  };
+}
+
+const splitSchema = z.object({
+  bookingId: uuid,
+  amounts: z.object({ cash: short(20), upi: short(20), card: short(20) }),
+  date: z.string().max(10),
+  time: z.string().max(5),
+  idempotencyKeys: z.object({ cash: uuid, upi: uuid, card: uuid }),
+});
+
+/**
+ * Split payment: the guest paid part in cash and the rest by UPI and/or card. Each part becomes its own payment, all
+ * saved together by the database (record_split_payment): every part or none.
+ */
+export async function addSplitPaymentAction(
+  input: unknown,
+): Promise<ActionResult<{ ids: string[]; warnings: string[] }>> {
+  await requireUser();
+  const p = splitSchema.safeParse(input);
+  if (!p.success) return fail(CHECK, fieldErrors(p.error));
+  const { bookingId, amounts, date, time, idempotencyKeys } = p.data;
+  const split = checkSplit(amounts);
+  if (!split.ok) return fail(CHECK, split.errors as Record<string, string>);
+  const providers = await loadProviderChoices();
+  const parts = [];
+  for (const part of split.parts) {
+    const values: MoneyFormValues = {
+      ...emptyMoneyForm(bookingId, date),
+      amount: amounts[part.method],
+      method: part.method,
+      time,
+    };
+    const errors = validateMoney(values, {
+      kind: "payment",
+      files: 0,
+      providers,
+    });
+    if (Object.keys(errors).length > 0)
+      return fail(CHECK, errors as Record<string, string>);
+    parts.push({
+      payload: buildMoneyPayload(values, "payment").payload,
+      idem: idempotencyKeys[part.method],
+    });
+  }
+  const r = await addSplitPayment(parts);
+  if (!r.ok) return asFail(r);
+  const saved = ((r.data as { payments?: unknown[] }).payments ?? []) as {
+    id: string;
+    warnings?: { code: string }[];
+  }[];
+  const warnings = [
+    ...new Set(saved.flatMap((s) => (s.warnings ?? []).map((w) => w.code))),
+  ];
+  revalidatePath("/payments");
+  revalidatePath("/approvals");
+  revalidatePath(`/bookings/${bookingId}`);
+  return {
+    ok: true,
+    ids: saved.map((s) => s.id),
+    warnings,
+    message: [
+      savedMessage("payment", split.totalPaise, []),
+      ...warnings.map(warningText),
+    ].join(" "),
   };
 }
 

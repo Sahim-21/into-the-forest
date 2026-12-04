@@ -88,10 +88,6 @@ export async function createBookingAction(
   if (advance) {
     if (!paid || "error" in paid || paid.paise <= 0)
       return fail(CHECK, { advance: "Please enter a valid advance amount." });
-    if (advance.method !== "cash" && advance.providerId === "")
-      return fail(CHECK, {
-        provider: "Please choose the payment app or card type.",
-      });
   }
   let built;
   if (lines) {
@@ -116,7 +112,9 @@ export async function createBookingAction(
         amount_paise: paid.paise,
         method: advance.method,
         provider_id:
-          advance.method === "cash" ? null : Number(advance.providerId),
+          advance.method === "cash" || advance.providerId === ""
+            ? null
+            : Number(advance.providerId),
         provider_other: advance.providerOther.trim() || null,
         payment_date: values.bookingDate,
       },
@@ -306,10 +304,6 @@ export async function cancelBookingAction(
   if (v.refund) {
     if (!paid || "error" in paid || paid.paise <= 0)
       return fail(CHECK, { refund: "Please enter the refund amount." });
-    if (v.refund.method !== "cash" && v.refund.providerId === "")
-      return fail(CHECK, {
-        provider: "Please choose the payment app or card type.",
-      });
   }
   const cancelled = {
     kind: v.kind,
@@ -328,7 +322,9 @@ export async function cancelBookingAction(
             amount_paise: paid.paise,
             method: v.refund.method,
             provider_id:
-              v.refund.method === "cash" ? null : Number(v.refund.providerId),
+              v.refund.method === "cash" || v.refund.providerId === ""
+                ? null
+                : Number(v.refund.providerId),
             provider_other: v.refund.providerOther.trim() || null,
             refund_date: v.date,
           },

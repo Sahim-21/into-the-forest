@@ -28,7 +28,6 @@ import {
   type CancelKind,
 } from "@/lib/bookings/cancel";
 import { paiseText, type PlanRowInput } from "@/lib/bookings/form";
-import type { ProviderChoice } from "@/lib/payments/form";
 import type { EditPlanCheck } from "@/lib/bookings/plan";
 import { formatPaise } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -57,12 +56,10 @@ export function BookingActions({
   booking,
   locked,
   today,
-  providers = [],
 }: {
   booking: ActionsBooking;
   locked: LockedRow[];
   today: string;
-  providers?: ProviderChoice[];
 }) {
   const router = useRouter();
   const [which, setWhich] = useState<Which>(null);
@@ -198,7 +195,6 @@ export function BookingActions({
               kind={which}
               b={b}
               today={today}
-              providers={providers}
               onDone={done}
             />
           ) : null}
@@ -279,20 +275,16 @@ function CancelDialog({
   kind,
   b,
   today,
-  providers,
   onDone,
 }: {
   kind: CancelKind;
   b: ActionsBooking;
   today: string;
-  providers: ProviderChoice[];
   onDone: (m: string) => void;
 }) {
   const [method, setMethod] = useState<"cash" | "upi" | "card" | "later" | "">(
     "",
   );
-  const [providerId, setProviderId] = useState("");
-  const [providerOther, setProviderOther] = useState("");
   const [idemKey] = useState(() => crypto.randomUUID());
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(today);
@@ -319,8 +311,6 @@ function CancelDialog({
     const refunding = split.ok && split.refundPaise > 0;
     if (refunding && method === "")
       e.method = "Please choose how the refund is paid.";
-    if (refunding && (method === "upi" || method === "card") && !providerId)
-      e.provider = "Please choose the payment app or card type.";
     setErrors(e);
     if (!split.ok || Object.keys(e).length > 0) return;
     const payNow = refunding && method !== "later" && method !== "";
@@ -340,8 +330,8 @@ function CancelDialog({
               refund: {
                 amount: paiseText(split.refundPaise),
                 method,
-                providerId: method === "cash" ? "" : providerId,
-                providerOther,
+                providerId: "",
+                providerOther: "",
                 idempotencyKey: idemKey,
               },
             }
@@ -438,11 +428,7 @@ function CancelDialog({
                     name="refundMethod"
                     value={value}
                     checked={method === value}
-                    onChange={() => {
-                      setMethod(value);
-                      setProviderId("");
-                      setProviderOther("");
-                    }}
+                    onChange={() => setMethod(value)}
                     className="sr-only"
                   />
                   {label}
@@ -450,40 +436,6 @@ function CancelDialog({
               ))}
             </div>
             {error("method")}
-            {method === "upi" || method === "card" ? (
-              <div className="grid gap-1">
-                <Label htmlFor="cancel-provider">
-                  {method === "upi" ? "Payment app" : "Card type"}
-                </Label>
-                <select
-                  id="cancel-provider"
-                  value={providerId}
-                  onChange={(e) => setProviderId(e.target.value)}
-                  className="min-h-11 rounded-lg border bg-background px-2 text-base sm:text-sm"
-                >
-                  <option value="">Choose</option>
-                  {providers
-                    .filter((p) => p.method === method && p.active)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                </select>
-                {providers.find((p) => String(p.id) === providerId)?.name ===
-                "Other" ? (
-                  <Input
-                    aria-label="Name of the payment app"
-                    placeholder="Name of the payment app"
-                    value={providerOther}
-                    maxLength={60}
-                    onChange={(e) => setProviderOther(e.target.value)}
-                    className={field}
-                  />
-                ) : null}
-                {error("provider")}
-              </div>
-            ) : null}
           </fieldset>
         ) : null}
         {needsApproval ? (

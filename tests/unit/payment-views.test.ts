@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/payments/actions", () => ({
   addMoneyAction: vi.fn(),
+  addSplitPaymentAction: vi.fn(),
   updateWaitingAction: vi.fn(),
   decideAction: vi.fn(),
   addFilesAction: vi.fn(),
@@ -698,17 +699,19 @@ describe("Add / change forms (PV-18..)", () => {
         edit: mode === "edit" ? { id: "p1", version: 2 } : undefined,
       }),
     );
-  it("PV-18: Add Payment: the booking at the top, a 'Fill pending' helper, five method buttons, today as the date limit, proof Required/Optional label, 44 px fields", () => {
+  it("PV-18: Add Payment: the booking at the top, a 'Fill pending' helper, only Cash/UPI/Card, today as the date limit, no app, reference, screenshot or remarks, 44 px fields", () => {
     const out = form("payment");
     const t = text(out);
     expect(t).toContain("AAA-2026-000001");
     expect(t).toContain("Pending Amount ₹3,500");
     expect(t).toContain("Fill pending ₹3,500");
-    for (const m of ["Cash", "UPI", "Card", "Cheque", "Other"])
-      expect(t).toContain(m);
+    for (const m of ["Cash", "UPI", "Card"]) expect(t).toContain(m);
+    for (const m of ["Cheque", "Other"]) expect(t).not.toContain(m);
     expect(out).toContain('max="2026-11-12"');
-    expect(t).toContain("Payment screenshot or receipt (optional)"); // no method chosen yet
+    for (const gone of ["screenshot", "Remarks", "Reference", "Payment app"])
+      expect(t).not.toContain(gone);
     expect(t).toContain("Add Payment");
+    expect(t).toContain("Split"); // part cash, part UPI/card
     expect(out).toContain("min-h-11");
     expect(out).toContain("min-h-12");
   });
@@ -727,11 +730,21 @@ describe("Add / change forms (PV-18..)", () => {
       expect(t).toContain(w);
     expect(t).toContain("Fill the most you can refund ₹2,500");
     expect(t).not.toContain("Fill pending");
+    expect(t).not.toContain("Split");
+    for (const m of ["Cash", "UPI", "Card"]) expect(t).toContain(m);
+    for (const gone of [
+      "Cheque",
+      "screenshot",
+      "Remarks",
+      "Reference",
+      "Voucher",
+      "Payment app",
+    ])
+      expect(t).not.toContain(gone);
   });
-  it("PV-20: change a waiting item: needs a reason, files are managed on the item page, button says Save changes", () => {
-    const t = text(form("payment", "edit"));
+  it("PV-20: change a waiting item: needs a reason, button says Save changes", () => {
+    const t = text(form("refund", "edit"));
     expect(t).toContain("Why are you changing it?");
-    expect(t).toContain("Files are added or hidden on the payment page");
     expect(t).toContain("Save changes");
     expect(t).not.toContain("Fill pending");
   });
