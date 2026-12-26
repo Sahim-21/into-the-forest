@@ -1586,6 +1586,24 @@ export type Database = {
           },
         ];
       };
+      sheets_sync_lock: {
+        Row: {
+          expires_at: string | null;
+          holder: string | null;
+          id: boolean;
+        };
+        Insert: {
+          expires_at?: string | null;
+          holder?: string | null;
+          id?: boolean;
+        };
+        Update: {
+          expires_at?: string | null;
+          holder?: string | null;
+          id?: boolean;
+        };
+        Relationships: [];
+      };
       stay_types: {
         Row: {
           created_at: string;
@@ -2049,6 +2067,10 @@ export type Database = {
           reason: string;
         }[];
       };
+      claim_sheets_sync_lock: {
+        Args: { p_holder: string; p_seconds: number };
+        Returns: boolean;
+      };
       clean_text: { Args: { p: string }; Returns: string };
       complete_password_change: {
         Args: Record<PropertyKey, never>;
@@ -2487,6 +2509,14 @@ export type Database = {
       reject_refund: {
         Args: { p_expected_version: number; p_id: string; p_reason: string };
         Returns: Json;
+      };
+      release_sheets_sync_lock: {
+        Args: { p_holder: string };
+        Returns: boolean;
+      };
+      renew_sheets_sync_lock: {
+        Args: { p_holder: string; p_seconds: number };
+        Returns: boolean;
       };
       report_bookings: {
         Args: {
