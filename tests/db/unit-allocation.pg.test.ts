@@ -2,7 +2,7 @@
  * migration 35 under CONCURRENCY: two or more real connections saving for the same unit at the same moment.
  * Needs a real PostgreSQL server (STATEADV_PG_URL), like concurrency.pg.test.ts; skipped otherwise. UPAR-..
  *
- * UPAR-01..03 are deterministic: session A saves inside an open transaction, session B saves while A is still
+ * UPAR-01, 02 and 05..07 are deterministic: session A saves inside an open transaction, session B saves while A is still
  * uncommitted, and the test reads pg_stat_activity to prove B is really waiting on A before A commits.
  */
 import pg from "pg";
@@ -42,20 +42,24 @@ beforeEach(async () => {
 });
 
 /** The arguments of one save of `stays` (one line each) for resort A or B. */
-function args(resort: "A" | "B", stays: string[] = [WOOD12]) {
+function args(
+  resort: "A" | "B",
+  stays: string[] = [WOOD12],
+  dates = { inDate, outDate },
+) {
   const values = {
     ...emptyForm(today),
     resortId: w.resorts[resort].id,
     guestName: "Sample Guest",
     guestMobile: "+91 98765 43210",
-    checkInDate: inDate,
-    checkOutDate: outDate,
+    checkInDate: dates.inDate,
+    checkOutDate: dates.outDate,
     coCategoryId: String(w.cat.direct),
     pricingMethod: "per_person_per_night" as const,
     stayTypeId: String(stay[stays[0]]),
     tariff: "1000",
     pax: "2",
-    plan: planFromAdvance(0, 400000 * stays.length, today, inDate),
+    plan: planFromAdvance(0, 400000 * stays.length, today, dates.inDate),
   };
   let built;
   if (stays.length === 1) built = buildPayload(values, "create");
@@ -120,16 +124,18 @@ async function fill(n: number) {
   await c.end();
 }
 
-/** A saves and stays uncommitted; B saves; B must be seen waiting on a lock; then A commits. */
-async function overlapped(resortA: "A" | "B", resortB: "A" | "B") {
+type Job = (c: pg.Client) => Promise<pg.QueryResult>;
+
+/** A runs `first` and stays uncommitted; B runs `second`; B must be seen waiting on a lock; then A commits. */
+async function overlappedJobs(first: Job, second: Job) {
   const a = await connect();
   const b = await connect();
   try {
     const pidB = (await b.query(`select pg_backend_pid() p`)).rows[0].p;
     await a.query("begin");
-    const ra = await outcome(a.query(SAVE, args(resortA)));
+    const ra = await outcome(first(a));
     await b.query("begin");
-    const pending = outcome(b.query(SAVE, args(resortB)));
+    const pending = outcome(second(b));
     let waiting: { wait_event: string; blockers: number } | undefined;
     for (let i = 0; i < 100 && !waiting; i++) {
       await new Promise((r) => setTimeout(r, 50));
@@ -148,6 +154,117 @@ async function overlapped(resortA: "A" | "B", resortB: "A" | "B") {
     await b.end();
   }
 }
+
+const overlapped = (resortA: "A" | "B", resortB: "A" | "B") =>
+  overlappedJobs(
+    (c) => c.query(SAVE, args(resortA)),
+    (c) => c.query(SAVE, args(resortB)),
+  );
+
+/** One committed save for the given days; returns the booking's id. */
+async function saveOne(dates: { inDate: string; outDate: string }) {
+  const c = await connect();
+  const r = await c.query(SAVE, args("A", [WOOD12], dates));
+  await c.end();
+  return r.rows[0].r.id as string;
+}
+
+/** The real edit function, moving a booking to other days (same number of days, so the money does not change). */
+async function moveTo(id: string, dates: { inDate: string; outDate: string }) {
+  const [{ version }] = await w.db.q<{ version: number }>(
+    `select version from public.bookings where id = $1`,
+    [id],
+  );
+  const payload = JSON.stringify({
+    check_in_at: `${dates.inDate}T14:00:00+05:30`,
+    check_out_at: `${dates.outDate}T11:00:00+05:30`,
+  });
+  return (c: pg.Client) =>
+    c.query(`select public.update_booking($1::uuid, $2::int, $3::jsonb) as r`, [
+      id,
+      version,
+      payload,
+    ]);
+}
+
+const stateOf = async (id: string) => {
+  const [b] = await w.db.q<{ d: string; version: number }>(
+    `select (check_in_at at time zone 'Asia/Kolkata')::date::text d, version from public.bookings where id = $1`,
+    [id],
+  );
+  return { checkIn: b.d, version: b.version, units: await unitsOf(id) };
+};
+
+describe.skipIf(!REAL)("UPAR: an edit racing a new save", () => {
+  const OLD = () => ({ inDate, outDate });
+  let NEW = { inDate: "", outDate: "" };
+  beforeAll(async () => {
+    NEW = {
+      inDate: await dateOffset(w.db, 20),
+      outDate: await dateOffset(w.db, 22),
+    };
+  });
+
+  /** A booking on the old days, and only Block 5 left free on the new days. */
+  async function setup() {
+    const moving = await saveOne(OLD());
+    for (let i = 0; i < 4; i++) await saveOne(NEW);
+    return moving;
+  }
+
+  it("UPAR-05: the edit is first: it gets the last unit, the waiting save is refused", async () => {
+    const moving = await setup();
+    const { ra, rb, waiting } = await overlappedJobs(
+      await moveTo(moving, NEW),
+      (c) => c.query(SAVE, args("A", [WOOD12], NEW)),
+    );
+    console.log("UPAR-05 save waited on:", waiting);
+    expect(waiting?.blockers).toBe(1);
+    expect(ra.ok).toBe(true);
+    expect(await stateOf(moving)).toMatchObject({
+      checkIn: NEW.inDate,
+      units: ["Block 5"],
+    });
+    expect(rb).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("NO_UNIT_FREE"),
+    });
+    expect(await doubleBooked()).toEqual([]);
+  });
+
+  it("UPAR-06: the save is first: the waiting edit is refused and the booking keeps its days and unit", async () => {
+    const moving = await setup();
+    const before = await stateOf(moving);
+    const { ra, rb, waiting } = await overlappedJobs(
+      (c) => c.query(SAVE, args("A", [WOOD12], NEW)),
+      await moveTo(moving, NEW),
+    );
+    console.log("UPAR-06 edit waited on:", waiting);
+    expect(waiting?.blockers).toBe(1);
+    expect(ra.ok && (await unitsOf(ra.id))).toEqual(["Block 5"]);
+    expect(rb).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("NO_UNIT_FREE"),
+    });
+    expect(await stateOf(moving)).toEqual(before);
+    expect(await doubleBooked()).toEqual([]);
+  });
+
+  it("UPAR-07: a save for the days being left waits for the edit and then gets the freed unit", async () => {
+    const moving = await saveOne(OLD());
+    for (let i = 0; i < 4; i++) await saveOne(OLD()); // the old days are full
+    const freed = await unitsOf(moving);
+    const { ra, rb, waiting } = await overlappedJobs(
+      await moveTo(moving, NEW),
+      (c) => c.query(SAVE, args("A", [WOOD12], OLD())),
+    );
+    console.log("UPAR-07 save waited on:", waiting);
+    expect(waiting?.blockers).toBe(1);
+    expect(ra.ok).toBe(true);
+    expect(rb.ok && (await unitsOf(rb.id))).toEqual(freed);
+    expect(await doubleBooked()).toEqual([]);
+  });
+});
 
 describe.skipIf(!REAL)("UPAR: units under parallel saves", () => {
   for (const [name, second] of [
