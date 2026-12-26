@@ -2,7 +2,7 @@
  * Migration 36: tracking columns for a later spreadsheet copy. Nothing syncs yet. SYNC-..
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { createBooking, setupWorld, type World } from "./fixtures";
+import { createBooking, dateOffset, setupWorld, type World } from "./fixtures";
 
 let w: World;
 let oldOpen: string;
@@ -108,6 +108,80 @@ describe("SYNC: sheet tracking columns (migration 36)", () => {
         [oldOpen],
       ),
     ).rejects.toThrow(/bookings_sheets_sync_attempts/);
+  });
+
+  /** The real edit function. */
+  const edit = async (id: string, payload: object) => {
+    const { version } = await state(id);
+    await w.db.as({ role: "authenticated", uid: w.manager }, () =>
+      w.db.q(`select public.update_booking($1, $2, $3::jsonb)`, [
+        id,
+        version,
+        JSON.stringify(payload),
+      ]),
+    );
+  };
+  const markSynced = (id: string) =>
+    w.db.q(
+      `update public.bookings set sheets_sync_status = 'synced', sheets_sync_attempts = 2, last_synced_at = now() where id = $1`,
+      [id],
+    );
+  const PENDING = { status: "pending", attempts: 0 };
+  const UNTOUCHED = { status: "synced", attempts: 2 };
+
+  it("SYNC-07: editing the days of a booking with a unit makes it 'pending', and the unit moves", async () => {
+    const b = await createBooking(w, { checkInOffset: 40 });
+    await w.db.q(`select public.allocate_booking_units($1)`, [b.id]);
+    await markSynced(b.id);
+    await edit(b.id, {
+      check_in_at: `${await dateOffset(w.db, 50)}T14:00:00+05:30`,
+      check_out_at: `${await dateOffset(w.db, 51)}T11:00:00+05:30`,
+    });
+    expect(await state(b.id)).toMatchObject(PENDING);
+    const [a] = await w.db.q<{ d: string }>(
+      `select check_in_date::text d from public.booking_unit_allocations where booking_id = $1 and status = 'active'`,
+      [b.id],
+    );
+    expect(a.d).toBe(await dateOffset(w.db, 50));
+  });
+
+  it("SYNC-08: changing the guest on a booking makes it 'pending'", async () => {
+    const b = await createBooking(w);
+    await markSynced(b.id);
+    const [{ id }] = await w.db.as(
+      { role: "authenticated", uid: w.manager },
+      () =>
+        w.db.q<{ id: string }>(
+          `select public.upsert_guest(null, 'Another Guest', '+91 90000 11111') id`,
+        ),
+    );
+    await edit(b.id, { guest_id: id });
+    expect(await state(b.id)).toMatchObject(PENDING);
+  });
+
+  it("SYNC-09: a change of the name or mobile alone on the booking makes it 'pending'", async () => {
+    for (const set of [
+      "guest_name = 'New Name'",
+      "guest_mobile = '9000022222'",
+    ]) {
+      const b = await createBooking(w);
+      await markSynced(b.id);
+      await w.db.q(`update public.bookings set ${set} where id = $1`, [b.id]);
+      expect(await state(b.id)).toMatchObject(PENDING);
+    }
+  });
+
+  it("SYNC-10: an edit of remarks only, or of the guest's own record, leaves it 'synced'", async () => {
+    const b = await createBooking(w);
+    await markSynced(b.id);
+    await edit(b.id, { remarks: "late arrival" });
+    expect(await state(b.id)).toMatchObject(UNTOUCHED);
+    await w.db.as({ role: "authenticated", uid: w.manager }, () =>
+      w.db.q(`select public.upsert_guest($1, 'Renamed Guest', '9876500000')`, [
+        w.guestId,
+      ]),
+    );
+    expect(await state(b.id)).toMatchObject(UNTOUCHED);
   });
 
   // a fact the sync step must deal with: see the report

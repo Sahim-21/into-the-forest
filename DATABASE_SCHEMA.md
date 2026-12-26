@@ -176,7 +176,7 @@ Used only by internal `next_booking_code(resort_id, booking_date)`. No grants to
 | remarks | text | |
 | idempotency_key | uuid unique not null | |
 | version | int not null default 1 | optimistic locking |
-| sheets_sync_status | text not null default 'pending' | `pending`, `synced` or `failed`: is the later spreadsheet copy up to date (migration 36). Bookings older than the column are `synced`. Set back to `pending` when a booking is cancelled or marked no-show |
+| sheets_sync_status | text not null default 'pending' | `pending`, `synced` or `failed`: is the later spreadsheet copy up to date (migration 36). Bookings older than the column are `synced`. Set back to `pending` when a booking is cancelled or marked no-show, its days or stay type are edited, or its guest name or mobile changes |
 | sheets_sync_attempts | integer not null default 0 | tries since it last became `pending` |
 | last_synced_at | timestamptz | when the copy was last written; empty = never |
 | audit columns | | |
