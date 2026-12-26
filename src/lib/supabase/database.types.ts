@@ -2216,6 +2216,14 @@ export type Database = {
         Returns: undefined;
       };
       like_safe: { Args: { p_text: string }; Returns: string };
+      mark_sheets_sync: {
+        Args: {
+          p_booking: string;
+          p_expected_version: number;
+          p_result: string;
+        };
+        Returns: boolean;
+      };
       money_position: {
         Args: { p_booking: string };
         Returns: {
@@ -2812,6 +2820,14 @@ export type Database = {
       set_resort_active: {
         Args: { p_active: boolean; p_id: string };
         Returns: undefined;
+      };
+      sheets_sync_snapshot: {
+        Args: { p_booking: string };
+        Returns: Json;
+      };
+      sheets_units: {
+        Args: never;
+        Returns: Json;
       };
       today_ist: { Args: Record<PropertyKey, never>; Returns: string };
       update_booking: {

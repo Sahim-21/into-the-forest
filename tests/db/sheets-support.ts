@@ -1,0 +1,161 @@
+/** Shared by the sheet sync tests: the database side run as the server, a stand-in for Google, and booking helpers. */
+import type { SheetsApi } from "@/lib/sheets/api";
+import type { Snapshot, SyncStore } from "@/lib/sheets/sync";
+import type { Unit } from "@/lib/sheets/grid";
+import { createBooking, dateOffset, type World } from "./fixtures";
+
+export function testStore(w: World): SyncStore {
+  const one = <T>(sql: string, params: unknown[] = []) =>
+    w.db.as({ role: "service_role" }, async () => {
+      const [row] = await w.db.q<{ r: T }>(sql, params);
+      return row.r;
+    });
+  return {
+    units: () => one<Unit[]>(`select public.sheets_units() r`),
+    snapshot: (id) =>
+      one<Snapshot | null>(`select public.sheets_sync_snapshot($1) r`, [id]),
+    mark: (id, version, result) =>
+      one<boolean>(`select public.mark_sheets_sync($1, $2, $3) r`, [
+        id,
+        version,
+        result,
+      ]),
+  };
+}
+
+export interface FakeCell {
+  text: string;
+  yellow: boolean;
+}
+
+export function fakeSheets() {
+  type Tab = {
+    sheetId: number;
+    title: string;
+    cells: Map<string, FakeCell>;
+  };
+  const books = new Map<string, Tab[]>();
+  const tabsOf = (id: string) => books.get(id) ?? books.set(id, []).get(id)!;
+  const state = { calls: 0, failOn: "" };
+  const api: SheetsApi = {
+    async tabs(id) {
+      state.calls++;
+      return tabsOf(id).map(({ sheetId, title }) => ({ sheetId, title }));
+    },
+    async values(id, title) {
+      state.calls++;
+      const tab = tabsOf(id).find((t) => t.title === title)!;
+      const grid: string[][] = [];
+      for (const [key, cell] of tab.cells) {
+        const [r, c] = key.split(",").map(Number);
+        while (grid.length <= r) grid.push([]);
+        while (grid[r].length <= c) grid[r].push("");
+        grid[r][c] = cell.text;
+      }
+      return grid;
+    },
+    async batchUpdate(id, requests) {
+      state.calls++;
+      if (state.failOn === id) throw new Error("Sheets API error 500: boom");
+      /* eslint-disable @typescript-eslint/no-explicit-any */
+      for (const request of requests as any[]) {
+        if (request.addSheet) {
+          const p = request.addSheet.properties;
+          tabsOf(id).push({
+            sheetId: p.sheetId,
+            title: p.title,
+            cells: new Map(),
+          });
+        } else if (request.updateCells) {
+          const { start, rows } = request.updateCells;
+          const tab = tabsOf(id).find((t) => t.sheetId === start.sheetId)!;
+          rows.forEach((row: any, r: number) =>
+            row.values.forEach((v: any, c: number) => {
+              const bg = v.userEnteredFormat?.backgroundColor;
+              tab.cells.set(`${start.rowIndex + r},${start.columnIndex + c}`, {
+                text: v.userEnteredValue?.stringValue ?? "",
+                yellow: bg?.red === 1 && bg?.blue === 0,
+              });
+            }),
+          );
+        }
+      }
+      /* eslint-enable @typescript-eslint/no-explicit-any */
+    },
+  };
+  /** Every yellow or named cell below the header, as "unit | date | text". */
+  const marked = (id: string) =>
+    tabsOf(id).flatMap((tab) =>
+      [...tab.cells]
+        .filter(([, cell]) => cell.yellow)
+        .map(([key, cell]) => {
+          const [r, c] = key.split(",").map(Number);
+          return `${tab.cells.get(`${r},0`)!.text} | ${tab.cells.get(`0,${c}`)!.text} | ${cell.text}`;
+        }),
+    );
+  return { api, state, tabsOf, marked };
+}
+
+/** A booking with its unit, saved the way the app leaves it. */
+export async function bookWithUnit(
+  w: World,
+  guest: string,
+  checkInOffset: number,
+  nights = 1,
+) {
+  const b = await createBooking(w, { checkInOffset, nights });
+  await w.db.q(`update public.bookings set guest_name = $2 where id = $1`, [
+    b.id,
+    guest,
+  ]);
+  await w.db.q(`select public.allocate_booking_units($1)`, [b.id]);
+  return b.id;
+}
+
+export const bookingState = async (w: World, id: string) =>
+  (
+    await w.db.q<{
+      version: number;
+      status: string;
+      attempts: number;
+      written: boolean;
+      updated: string;
+      audits: number;
+    }>(
+      `select version, sheets_sync_status status, sheets_sync_attempts attempts, last_synced_at is not null written,
+              updated_at::text updated,
+              (select count(*)::int from public.audit_logs l where l.booking_id = b.id) audits
+         from public.bookings b where id = $1`,
+      [id],
+    )
+  )[0];
+
+export const cancelBooking = async (w: World, id: string) => {
+  const { version } = await bookingState(w, id);
+  await w.db.as({ role: "authenticated", uid: w.manager }, () =>
+    w.db.q(
+      `select public.cancel_booking($1, $2, 'cancelled', null, 0, 'guest cancelled', null, null)`,
+      [id, version],
+    ),
+  );
+};
+
+export const moveBooking = async (
+  w: World,
+  id: string,
+  checkInOffset: number,
+  nights = 1,
+) => {
+  const { version } = await bookingState(w, id);
+  const payload = {
+    check_in_at: `${await dateOffset(w.db, checkInOffset)}T14:00:00+05:30`,
+    check_out_at: `${await dateOffset(w.db, checkInOffset + nights)}T11:00:00+05:30`,
+  };
+  await w.db.as({ role: "authenticated", uid: w.manager }, () =>
+    w.db.q(`select public.update_booking($1, $2, $3::jsonb)`, [
+      id,
+      version,
+      JSON.stringify(payload),
+    ]),
+  );
+};
