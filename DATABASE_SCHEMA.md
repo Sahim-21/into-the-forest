@@ -220,6 +220,12 @@ Only bookings with 2 to 10 tariffs have rows. On such a booking `bookings.tariff
 | `amount_paise` | pax x tariff (x nights when priced per night) |
 | `created_at`, `created_by` | set by the database |
 
+### 2.8b `accommodation_units` (physical units; migration 33)
+One row per physical unit: `id`, `stay_type_id`, `unit_label`, `active`, `created_at`. Seeded with the ten real units: Block 1 to 5 (Wooden Cottage - 12 Sharing), Block 6 (Wooden Cottage - 15 Sharing), the glass dormitory (one unit) and Couple Room 1 to 3. Only `active` can change. Never deleted. Nothing in the app uses this table yet.
+
+### 2.8c `booking_unit_allocations` (a unit given to a booking; migration 33)
+Gives a unit to a booking, or to one of its tariff lines (`booking_tariff_id` is empty for a booking with one tariff), for the booking's days (`check_in_date`, `check_out_date`: the IST dates of the booking). `status` is `active` or `cancelled`, and the only allowed change is active to cancelled. An exclusion constraint (`booking_unit_allocations_no_overlap`, btree_gist) refuses two ACTIVE allocations of the same unit on the same day: leaving on a date does not block arriving on it, and a same-day stay occupies that day. A check on insert makes sure the tariff belongs to the booking, the unit is of the stay type booked and switched on, and the days are the booking's days. Never deleted. Nothing in the app uses this table yet.
+
 ### 2.9 `payment_schedules` (Payment Plan)
 | Column | Type | Rules |
 |---|---|---|
@@ -617,10 +623,11 @@ No table changed. `booking_pdf_versions`, `pdf_jobs` and the private bucket `boo
 | `request_pdf_regeneration(booking)` | authenticated | queues a job "regenerate requested" |
 Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+8 over 99), 53 authenticated-callable (+5 over 48), 106 service-role-callable, 0 anon/PUBLIC; seven of the eight are SECURITY DEFINER, `pdf_hash` is SECURITY INVOKER; all have an empty `search_path`; tables, policies and triggers unchanged (21 / 26 / 105). No authenticated call of these functions has been made on hosted yet.
 
-## 5f. Owner changes (migrations 26 to 28; applied to hosted 2026-11-28 and verified)
+## 5f. Owner changes (migrations 26 to 28; later ones listed below; applied to hosted 2026-11-28 and verified)
 - **26:** `record_payment` and `record_refund` add and approve in one step (the app uses these); a screenshot or receipt is required for cheques only.
 - **27:** table `booking_tariffs`, column `bookings.tariff_lines`, function `create_booking_lines`; the check `bookings_base_formula` was replaced (approved by the owner); `pdf_booking_data` lists the tariffs.
 - **28:** `cancel_with_refund` cancels a booking and records the refund in one transaction.
+- **33:** tables `accommodation_units` and `booking_unit_allocations` (not applied to hosted yet; not used by the app yet).
 - **29 (applied to hosted 2026-11-28; hosted then equalled a local rebuild of migrations 1 to 29, 128 functions):** `create_booking_with_advance` saves a booking and records its advance in one transaction.
 
 Checked on 2026-11-28 after applying: the hosted definitions equal a local rebuild of migrations 1 to 28 (line endings and NOT NULL catalog entries ignored); 22 tables, 127 functions; row counts unchanged. The hosted project had no migration history table; migrations 1 to 25 were recorded as applied first.

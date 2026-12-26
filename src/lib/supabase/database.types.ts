@@ -15,6 +15,39 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      accommodation_units: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          id: string;
+          stay_type_id: number;
+          unit_label: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          stay_type_id: number;
+          unit_label: string;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          stay_type_id?: number;
+          unit_label?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "accommodation_units_stay_type_id_fkey";
+            columns: ["stay_type_id"];
+            isOneToOne: false;
+            referencedRelation: "stay_types";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       approval_history: {
         Row: {
           acted_at: string;
@@ -266,6 +299,62 @@ export type Database = {
             columns: ["stay_type_id"];
             isOneToOne: false;
             referencedRelation: "stay_types";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_unit_allocations: {
+        Row: {
+          booking_id: string;
+          booking_tariff_id: string | null;
+          check_in_date: string;
+          check_out_date: string;
+          created_at: string;
+          id: string;
+          status: string;
+          unit_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          booking_id: string;
+          booking_tariff_id?: string | null;
+          check_in_date: string;
+          check_out_date: string;
+          created_at?: string;
+          id?: string;
+          status?: string;
+          unit_id: string;
+        };
+        Update: {
+          booking_id?: string;
+          booking_tariff_id?: string | null;
+          check_in_date?: string;
+          check_out_date?: string;
+          created_at?: string;
+          id?: string;
+          status?: string;
+          unit_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_unit_allocations_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_unit_allocations_booking_tariff_id_fkey";
+            columns: ["booking_tariff_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_tariffs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_unit_allocations_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "accommodation_units";
             referencedColumns: ["id"];
           },
         ];
