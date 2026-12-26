@@ -12,8 +12,8 @@
 --                             has units and whose days or stay type are edited gets its units chosen again
 --
 -- Bookings that were saved before this change have no units and are left alone. Nothing is deleted.
--- Two people saving at the same moment cannot get the same unit: the rule of migration 33 refuses the second one and
--- the next free unit is tried.
+-- Two people saving at the same moment cannot get the same unit: unit allocation takes turns (one transaction-level
+-- lock), and the rule of migration 33 refuses a taken unit so that the next free one is tried.
 -- =============================================================================
 
 create function public.allocate_booking_units(p_booking uuid)
@@ -29,6 +29,9 @@ declare
   v_done  boolean;
   v_count int := 0;
 begin
+  -- one allocation at a time, until this transaction ends: without this, two bookings asking for the same stay types
+  -- in opposite order deadlock on each other's units
+  perform pg_advisory_xact_lock(hashtext('public.booking_unit_allocations'));
   select * into b from public.bookings where id = p_booking;
   if b.id is null then
     raise exception 'NOT_FOUND' using detail = 'That booking was not found.';
@@ -145,6 +148,8 @@ begin
   if not exists (select 1 from public.booking_unit_allocations where booking_id = new.id and status = 'active') then
     return null;
   end if;
+  -- take the same turn as a new booking BEFORE releasing anything, so an edit and a save cannot wait on each other
+  perform pg_advisory_xact_lock(hashtext('public.booking_unit_allocations'));
   -- units whose days or stay type no longer match the booking are released ...
   update public.booking_unit_allocations a set status = 'cancelled'
    where a.booking_id = new.id and a.status = 'active'
