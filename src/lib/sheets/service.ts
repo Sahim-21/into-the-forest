@@ -103,3 +103,41 @@ export async function syncBookingToSheets(
   }
   return syncBooking(deps, bookingId);
 }
+
+export interface SheetsCheck {
+  ok: boolean;
+  database: string;
+  ownerSheet: string;
+  availabilitySheet: string;
+}
+
+/**
+ * Can this copy of the app reach everything the sync needs? Reads only: the unit list through the secret key, and the
+ * tab names of both spreadsheets through the Google key.
+ */
+export async function checkSheetsSetup(): Promise<SheetsCheck> {
+  const attempt = async (step: () => Promise<unknown>) => {
+    try {
+      await step();
+      return "ok";
+    } catch (error) {
+      return error instanceof Error ? error.message : "failed";
+    }
+  };
+  const tabsOf = (variable: string) => async () => {
+    const id = process.env[variable];
+    if (!id) throw new Error(`${variable} is not set.`);
+    await googleSheets.tabs(id);
+  };
+  const [database, ownerSheet, availabilitySheet] = await Promise.all([
+    attempt(() => databaseStore().units()),
+    attempt(tabsOf("GOOGLE_OWNER_SHEET_ID")),
+    attempt(tabsOf("GOOGLE_AVAILABILITY_SHEET_ID")),
+  ]);
+  return {
+    ok: [database, ownerSheet, availabilitySheet].every((r) => r === "ok"),
+    database,
+    ownerSheet,
+    availabilitySheet,
+  };
+}
