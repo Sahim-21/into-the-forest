@@ -94,7 +94,7 @@ const preview = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.requireUser.mockResolvedValue({ id: "u1" });
-  m.createBooking.mockResolvedValue({
+  m.createBookingWithAdvance.mockResolvedValue({
     ok: true,
     data: { id: ID, booking_code: "AAA-2026-000001", duplicate: false },
   });
@@ -210,7 +210,9 @@ describe("create (ACT-U2..)", () => {
       duplicate: false,
       message: "Booking AAA-2026-000001 saved.",
     });
-    const [payload, plan, key] = m.createBooking.mock.calls[0];
+    const [payload, plan, advance, key] =
+      m.createBookingWithAdvance.mock.calls[0];
+    expect(advance).toBeNull(); // no advance: a booking that waits for its money
     expect(key).toBe(KEY);
     expect(plan).toEqual([
       { label: "Balance", due_date: "2026-11-12", amount_paise: R(5000) },
@@ -230,7 +232,7 @@ describe("create (ACT-U2..)", () => {
       expect(payload).not.toHaveProperty(k);
   });
   it("ACT-U3: pressing Save twice: the database's 'duplicate' answer is passed on (no second booking)", async () => {
-    m.createBooking.mockResolvedValue({
+    m.createBookingWithAdvance.mockResolvedValue({
       ok: true,
       data: { id: ID, booking_code: "AAA-2026-000001", duplicate: true },
     });
@@ -251,7 +253,7 @@ describe("create (ACT-U2..)", () => {
       ok: false,
       errors: { plan: expect.stringContaining("short") },
     });
-    expect(m.createBooking).not.toHaveBeenCalled();
+    expect(m.createBookingWithAdvance).not.toHaveBeenCalled();
   });
   it("ACT-U5: nonsense from the browser is refused: missing key, wrong types, over-long text, a made-up pricing method", async () => {
     for (const bad of [
@@ -267,10 +269,10 @@ describe("create (ACT-U2..)", () => {
       const r = await createBookingAction(bad);
       expect(r.ok).toBe(false);
     }
-    expect(m.createBooking).not.toHaveBeenCalled();
+    expect(m.createBookingWithAdvance).not.toHaveBeenCalled();
   });
   it("ACT-U6: a database refusal comes back as the plain message and nothing technical", async () => {
-    m.createBooking.mockResolvedValue({
+    m.createBookingWithAdvance.mockResolvedValue({
       ok: false,
       message: "New bookings cannot be added to a resort that is switched off.",
     });
@@ -826,7 +828,6 @@ describe("booking and advance in one step (ADV-..)", () => {
       data: { id: ID, booking_code: "AAA-2026-000001", duplicate: false },
     });
     expect(await save()).toMatchObject({ ok: true, id: ID });
-    expect(m.createBooking).not.toHaveBeenCalled();
     expect(m.createBookingWithAdvance.mock.calls[0][2]).toEqual({
       amount_paise: R(2000),
       method: "upi",

@@ -195,6 +195,9 @@ function DetailsTab({ d }: { d: BookingDetail }) {
             ? d.tariffs.map((t) => t.stay_type_name).join(", ")
             : b.stay_type_name}
         </Fact>
+        {d.units?.length ? (
+          <Fact label="Unit">{d.units.join(", ")}</Fact>
+        ) : null}
         <Fact label="Booking date">
           <DateText value={b.booking_date} />
         </Fact>

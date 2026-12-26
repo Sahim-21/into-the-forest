@@ -221,10 +221,12 @@ Only bookings with 2 to 10 tariffs have rows. On such a booking `bookings.tariff
 | `created_at`, `created_by` | set by the database |
 
 ### 2.8b `accommodation_units` (physical units; migration 33)
-One row per physical unit: `id`, `stay_type_id`, `unit_label`, `active`, `created_at`. Seeded with the ten real units: Block 1 to 5 (Wooden Cottage - 12 Sharing), Block 6 (Wooden Cottage - 15 Sharing), the glass dormitory (one unit) and Couple Room 1 to 3. Only `active` can change. Never deleted. Nothing in the app uses this table yet.
+One row per physical unit: `id`, `stay_type_id`, `unit_label`, `active`, `created_at`. Seeded with the ten real units: Block 1 to 5 (Wooden Cottage - 12 Sharing), Block 6 (Wooden Cottage - 15 Sharing), the glass dormitory (one unit) and Couple Room 1 to 3. Only `active` can change. Never deleted.
+
+**Given by the database since migration 35** (`create_booking_with_advance` calls `allocate_booking_units`): each tariff line gets the first free unit of its stay type (lowest label first), one unit per line, and the number of people is not compared with the unit size. If no unit is free the whole save is refused (`NO_UNIT_FREE`). The trigger `sync_booking_units` frees the units of a cancelled or no-show booking and chooses the units again when the days or stay type of a booking that has units are edited. Bookings saved before migration 35 have no units and are left alone.
 
 ### 2.8c `booking_unit_allocations` (a unit given to a booking; migration 33)
-Gives a unit to a booking, or to one of its tariff lines (`booking_tariff_id` is empty for a booking with one tariff), for the booking's days (`check_in_date`, `check_out_date`: the IST dates of the booking). `status` is `active` or `cancelled`, and the only allowed change is active to cancelled. An exclusion constraint (`booking_unit_allocations_no_overlap`, btree_gist) refuses two ACTIVE allocations of the same unit on the same day: leaving on a date does not block arriving on it, and a same-day stay occupies that day. A check on insert makes sure the tariff belongs to the booking, the unit is of the stay type booked and switched on, and the days are the booking's days. Never deleted. Nothing in the app uses this table yet.
+Gives a unit to a booking, or to one of its tariff lines (`booking_tariff_id` is empty for a booking with one tariff), for the booking's days (`check_in_date`, `check_out_date`: the IST dates of the booking). `status` is `active` or `cancelled`, and the only allowed change is active to cancelled. An exclusion constraint (`booking_unit_allocations_no_overlap`, btree_gist) refuses two ACTIVE allocations of the same unit on the same day: leaving on a date does not block arriving on it, and a same-day stay occupies that day. A check on insert makes sure the tariff belongs to the booking, the unit is of the stay type booked and switched on, and the days are the booking's days. Never deleted. Used by Add Booking (migration 35).
 
 ### 2.9 `payment_schedules` (Payment Plan)
 | Column | Type | Rules |
@@ -627,7 +629,9 @@ Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+
 - **26:** `record_payment` and `record_refund` add and approve in one step (the app uses these); a screenshot or receipt is required for cheques only.
 - **27:** table `booking_tariffs`, column `bookings.tariff_lines`, function `create_booking_lines`; the check `bookings_base_formula` was replaced (approved by the owner); `pdf_booking_data` lists the tariffs.
 - **28:** `cancel_with_refund` cancels a booking and records the refund in one transaction.
-- **33:** tables `accommodation_units` and `booking_unit_allocations` (not applied to hosted yet; not used by the app yet).
+- **33:** tables `accommodation_units` and `booking_unit_allocations` (applied to hosted 2026-12).
+- **34:** 4-Sharing is switched off (no physical unit behind it).
+- **35:** units are given when a booking is saved: `allocate_booking_units`, trigger `sync_booking_units`, and `create_booking_with_advance` now gives the units and takes the advance as optional. Not applied to hosted yet.
 - **29 (applied to hosted 2026-11-28; hosted then equalled a local rebuild of migrations 1 to 29, 128 functions):** `create_booking_with_advance` saves a booking and records its advance in one transaction.
 
 Checked on 2026-11-28 after applying: the hosted definitions equal a local rebuild of migrations 1 to 28 (line endings and NOT NULL catalog entries ignored); 22 tables, 127 functions; row counts unchanged. The hosted project had no migration history table; migrations 1 to 25 were recorded as applied first.
