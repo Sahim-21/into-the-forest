@@ -48,6 +48,7 @@ import {
   saveNewBookingSchema,
   statusSchema,
 } from "@/lib/bookings/schemas";
+import { queueSheetSync } from "@/lib/sheets/trigger";
 
 /**
  * Server actions for the booking, guest and payment-app screens (M4). Each one:
@@ -121,6 +122,7 @@ export async function createBookingAction(
   );
   if (!r.ok) return asFail(r);
   const d = r.data as { id: string; booking_code: string; duplicate?: boolean };
+  queueSheetSync(d.id);
   revalidatePath("/bookings");
   revalidatePath("/pending");
   revalidatePath("/dashboard");
@@ -210,6 +212,7 @@ export async function updateBookingAction(
         : values.changeReason.trim(),
   });
   if (!r.ok) return asFail(r);
+  queueSheetSync(bookingId);
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${bookingId}`);
   const d = r.data as { version?: number };
@@ -248,6 +251,7 @@ export async function setStatusAction(input: unknown): Promise<ActionResult> {
     p.data.reason?.trim() || undefined,
   );
   if (!r.ok) return asFail(r);
+  queueSheetSync(p.data.bookingId);
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${p.data.bookingId}`);
   return { ok: true, message: "The status was changed." };
@@ -334,6 +338,7 @@ export async function cancelBookingAction(
               : v.chargeChangeReason.trim(),
         });
   if (!r.ok) return asFail(r);
+  queueSheetSync(v.bookingId);
   revalidatePath("/bookings");
   revalidatePath(`/bookings/${v.bookingId}`);
   revalidatePath("/refunds");

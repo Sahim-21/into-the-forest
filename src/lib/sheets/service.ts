@@ -1,7 +1,7 @@
 import "server-only";
 /**
- * The sync with the real database and the real spreadsheets. Nothing calls this yet: wiring it to run after a
- * booking is saved is the next step.
+ * The sync with the real database and the real spreadsheets. It runs after a booking is saved (trigger.ts), from the
+ * Owner's retry button (actions.ts) and once a day (/api/cron/sheets-sync).
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { googleSheets } from "./api";
@@ -14,6 +14,13 @@ import {
   type SyncStore,
 } from "./sync";
 import type { Unit } from "./grid";
+import {
+  MAX_FAILURES,
+  RETRY_WITH_SAVE,
+  runBacklog,
+  type RunOptions,
+  type RunResult,
+} from "./runner";
 
 function databaseStore(): SyncStore {
   const db = createAdminClient();
@@ -58,6 +65,15 @@ function databaseStore(): SyncStore {
         }),
       );
     },
+    async backlog(limit, maxFailures, first) {
+      return unwrap<{ waiting: number; ids: string[] }>(
+        await db.rpc("sheets_sync_backlog", {
+          p_limit: limit,
+          p_max_failures: maxFailures ?? undefined,
+          p_first: first ?? undefined,
+        }),
+      );
+    },
     async release(holder) {
       return unwrap<boolean>(
         await db.rpc("release_sheets_sync_lock", { p_holder: holder }),
@@ -88,6 +104,37 @@ export async function ensureMonthTab(
   const units = await databaseStore().units();
   return ensureTab(googleSheets, spreadsheetId, year, month, units);
 }
+
+async function run(options: RunOptions): Promise<RunResult> {
+  let deps: SyncDeps;
+  try {
+    deps = realDeps();
+  } catch (error) {
+    // not configured: everything stays waiting
+    console.error(
+      `Sheet sync is not set up: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return { synced: 0, failed: 0, pending: 0 };
+  }
+  return runBacklog(deps, options);
+}
+
+/** After a save: that booking, then a few older ones still waiting. */
+export const syncAfterSave = (bookingId: string) =>
+  run({
+    first: bookingId,
+    limit: RETRY_WITH_SAVE,
+    maxFailures: MAX_FAILURES,
+    budgetMs: 200_000,
+  });
+
+/** The Owner's button: also the ones the app has stopped trying. Short, as someone is waiting. */
+export const retryUnsynced = () =>
+  run({ limit: 20, maxFailures: null, budgetMs: 45_000 });
+
+/** The once-a-day backstop. */
+export const dailySync = () =>
+  run({ limit: 100, maxFailures: MAX_FAILURES, budgetMs: 240_000 });
 
 export async function syncBookingToSheets(
   bookingId: string,

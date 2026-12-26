@@ -101,7 +101,10 @@ describe("files and configuration (PDFS-08..)", () => {
       );
     }
     const v = JSON.parse(read(path.join(process.cwd(), "vercel.json")));
-    expect(v.crons).toBeUndefined();
+    // the one scheduled job writes the spreadsheets (SECURITY.md), nothing to do with PDFs
+    expect(v.crons).toEqual([
+      { path: "/api/cron/sheets-sync", schedule: "30 20 * * *" },
+    ]);
   });
   it("PDFS-09: the bundled fonts are shipped with the server functions", () => {
     const cfg = read(path.join(process.cwd(), "next.config.ts"));

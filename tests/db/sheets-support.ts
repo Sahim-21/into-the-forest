@@ -34,6 +34,11 @@ export function storeOn(one: One): SyncStore {
         holder,
         seconds,
       ]),
+    backlog: (limit, maxFailures, first) =>
+      one<{ waiting: number; ids: string[] }>(
+        `select public.sheets_sync_backlog($1, $2, $3) r`,
+        [limit, maxFailures, first],
+      ),
     release: (holder) =>
       one<boolean>(`select public.release_sheets_sync_lock($1) r`, [holder]),
     units: () => one<Unit[]>(`select public.sheets_units() r`),
@@ -86,7 +91,7 @@ export function fakeSheets() {
       for (const request of requests as any[]) {
         if (request.addSheet) {
           const p = request.addSheet.properties;
-          tabsOf(id).push({
+          tabsOf(id).splice(p.index ?? tabsOf(id).length, 0, {
             sheetId: p.sheetId,
             title: p.title,
             cells: new Map(),
