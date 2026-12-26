@@ -391,6 +391,7 @@ export type Database = {
           guest_name: string;
           id: string;
           idempotency_key: string;
+          last_synced_at: string | null;
           manual_adjustment_paise: number;
           manual_adjustment_reason: string | null;
           nights: number;
@@ -398,6 +399,8 @@ export type Database = {
           pricing_method: Database["public"]["Enums"]["pricing_method"];
           remarks: string | null;
           resort_id: string;
+          sheets_sync_attempts: number;
+          sheets_sync_status: string;
           status: Database["public"]["Enums"]["booking_status"];
           stay_type_id: number;
           stay_type_name: string;
@@ -440,6 +443,7 @@ export type Database = {
           guest_name: string;
           id?: string;
           idempotency_key: string;
+          last_synced_at?: string | null;
           manual_adjustment_paise?: number;
           manual_adjustment_reason?: string | null;
           nights: number;
@@ -447,6 +451,8 @@ export type Database = {
           pricing_method: Database["public"]["Enums"]["pricing_method"];
           remarks?: string | null;
           resort_id: string;
+          sheets_sync_attempts?: number;
+          sheets_sync_status?: string;
           status?: Database["public"]["Enums"]["booking_status"];
           stay_type_id: number;
           stay_type_name: string;
@@ -488,6 +494,7 @@ export type Database = {
           guest_name?: string;
           id?: string;
           idempotency_key?: string;
+          last_synced_at?: string | null;
           manual_adjustment_paise?: number;
           manual_adjustment_reason?: string | null;
           nights?: number;
@@ -495,6 +502,8 @@ export type Database = {
           pricing_method?: Database["public"]["Enums"]["pricing_method"];
           remarks?: string | null;
           resort_id?: string;
+          sheets_sync_attempts?: number;
+          sheets_sync_status?: string;
           status?: Database["public"]["Enums"]["booking_status"];
           stay_type_id?: number;
           stay_type_name?: string;
