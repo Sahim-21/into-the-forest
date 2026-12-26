@@ -39,16 +39,17 @@ returns jsonb
 language sql stable security definer set search_path = ''
 as $$
   with mine as (
-    select a.unit_id, u.unit_label, a.status, a.check_in_date, a.check_out_date,
+    select a.unit_id, u.unit_label, s.name as category, a.status, a.check_in_date, a.check_out_date,
            daterange(a.check_in_date, greatest(a.check_out_date, a.check_in_date + 1), '[)') as days
       from public.booking_unit_allocations a
       join public.accommodation_units u on u.id = a.unit_id
+      join public.stay_types s on s.id = u.stay_type_id
      where a.booking_id = p_booking
   )
   select jsonb_build_object(
     'version', b.version,
     'allocations', coalesce((
-      select jsonb_agg(jsonb_build_object('unit', m.unit_label, 'status', m.status,
+      select jsonb_agg(jsonb_build_object('unit', m.unit_label, 'category', m.category, 'status', m.status,
                                           'check_in', m.check_in_date, 'check_out', m.check_out_date)
                        order by m.check_in_date, m.unit_label)
         from mine m), '[]'::jsonb),

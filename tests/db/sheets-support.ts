@@ -112,6 +112,23 @@ export async function bookWithUnit(
   return b.id;
 }
 
+/** The same, moved to the glass dormitory before it gets its unit. */
+export async function bookGlass(
+  w: World,
+  guest: string,
+  checkInOffset: number,
+) {
+  const b = await createBooking(w, { checkInOffset });
+  await w.db.q(
+    `update public.bookings set guest_name = $2,
+       stay_type_id = (select id from public.stay_types where name like 'Glass Dormitory%')
+     where id = $1`,
+    [b.id, guest],
+  );
+  await w.db.q(`select public.allocate_booking_units($1)`, [b.id]);
+  return b.id;
+}
+
 export const bookingState = async (w: World, id: string) =>
   (
     await w.db.q<{

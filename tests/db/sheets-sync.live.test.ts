@@ -7,6 +7,7 @@ import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupWorld, type World } from "./fixtures";
 import {
+  bookGlass,
   bookingState,
   bookWithUnit,
   cancelBooking,
@@ -168,5 +169,15 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
     expect(after.owner.some((m) => m.includes("Asha"))).toBe(false);
     expect(after.owner).toHaveLength(3);
     expect(after.availability).toHaveLength(3);
+
+    const dorm = await bookGlass(
+      w,
+      "TEST Dorm Guest",
+      await daysFromToday("2099-06-10"),
+    );
+    expect((await syncBooking(deps, dorm)).status).toBe("synced");
+    expect((await look("4 glass dormitory")).owner).toContain(
+      "Unit 1 | 10 Jun | TEST Dorm Guest",
+    );
   }, 180_000);
 });

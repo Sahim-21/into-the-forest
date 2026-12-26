@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { expectDbError } from "./harness";
 import { createBooking, dateOffset, setupWorld, type World } from "./fixtures";
 import {
+  bookGlass,
   bookingState,
   bookWithUnit,
   cancelBooking,
@@ -179,6 +180,25 @@ describe("SHS: spreadsheet sync", () => {
         );
       }
     }
+  });
+
+  it("SHS-11: a stay type's only unit of the same name reads 'Unit 1', and is written there", async () => {
+    const { fake, sync } = setup();
+    const at = freeDays();
+    const id = await bookGlass(w, "Dorm Guest", at);
+    expect((await sync(id)).status).toBe("synced");
+    expect(fake.marked("owner")).toEqual([
+      `Unit 1 | ${await label(at)} | Dorm Guest`,
+    ]);
+    const [tab] = fake.tabsOf("owner");
+    const names = (await fake.api.values("owner", tab.title)).map((r) => r[0]);
+    expect(names.filter((n) => n.startsWith("Glass Dormitory"))).toHaveLength(
+      1,
+    );
+    expect(names[names.indexOf("Unit 1") - 1]).toMatch(/^Glass Dormitory/);
+    await cancelBooking(w, id);
+    await sync(id);
+    expect(fake.marked("owner")).toEqual([]);
   });
 
   it("SHS-10: days are counted as the database counts them", () => {

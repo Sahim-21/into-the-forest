@@ -5,6 +5,13 @@ export interface Unit {
   category: string;
 }
 
+/**
+ * What column A calls a unit. A stay type with a single unit of the same name would read as the same line twice, so
+ * that unit is shown as "Unit 1" under its stay type's row.
+ */
+export const rowLabel = (label: string, category: string) =>
+  label === category ? "Unit 1" : label;
+
 export const YELLOW = { red: 1, green: 1, blue: 0 };
 const HEADER_GREY = { red: 0.85, green: 0.85, blue: 0.85 };
 const CATEGORY_GREY = { red: 0.93, green: 0.93, blue: 0.93 };
@@ -85,7 +92,11 @@ export function monthTabRequests(
       });
     }
     rows.push({
-      values: [cell(unit.label, { padding: { left: 24, right: 3 } })],
+      values: [
+        cell(rowLabel(unit.label, unit.category), {
+          padding: { left: 24, right: 3 },
+        }),
+      ],
     });
   }
 

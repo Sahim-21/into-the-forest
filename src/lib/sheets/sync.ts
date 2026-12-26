@@ -13,6 +13,7 @@ import {
   dateLabel,
   monthTabRequests,
   occupiedDays,
+  rowLabel,
   tabTitle,
   YELLOW,
   type Unit,
@@ -25,7 +26,10 @@ interface Stay {
 }
 export interface Snapshot {
   version: number;
-  allocations: (Stay & { status: "active" | "cancelled" })[];
+  allocations: (Stay & {
+    category: string;
+    status: "active" | "cancelled";
+  })[];
   occupied: (Stay & { guest_name: string })[];
   units: Unit[];
 }
@@ -86,14 +90,21 @@ async function writeCells(
   // every unit-day this booking has ever had, grouped by month; `active` says the month's tab must exist
   const months = new Map<
     string,
-    { active: boolean; cells: Map<string, { unit: string; day: string }> }
+    {
+      active: boolean;
+      cells: Map<string, { unit: string; category: string; day: string }>;
+    }
   >();
   for (const a of snap.allocations) {
     for (const day of occupiedDays(a.check_in, a.check_out)) {
       const key = day.slice(0, 7);
       const month = months.get(key) ?? { active: false, cells: new Map() };
       month.active ||= a.status === "active";
-      month.cells.set(`${a.unit}|${day}`, { unit: a.unit, day });
+      month.cells.set(`${a.unit}|${day}`, {
+        unit: a.unit,
+        category: a.category,
+        day,
+      });
       months.set(key, month);
     }
   }
@@ -128,8 +139,14 @@ async function writeCells(
     }
     // rows and columns are found by their labels, not by position
     const grid = await deps.sheets.values(spreadsheetId, title);
-    for (const [cellKey, { unit, day }] of month.cells) {
-      const rowIndex = grid.findIndex((row) => row[0] === unit);
+    for (const [cellKey, { unit, category, day }] of month.cells) {
+      // the unit's row is the first of its name below its stay type's row
+      const under = grid.findIndex((row) => row[0] === category);
+      const label = rowLabel(unit, category);
+      const rowIndex =
+        under < 0
+          ? -1
+          : grid.findIndex((row, i) => i > under && row[0] === label);
       const columnIndex = grid[0]?.indexOf(dateLabel(day)) ?? -1;
       if (rowIndex < 0 || columnIndex < 0) {
         throw new Error(
