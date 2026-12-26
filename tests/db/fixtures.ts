@@ -24,8 +24,8 @@ export interface World {
   seq: Map<string, number>;
 }
 
-export async function setupWorld(): Promise<World> {
-  const db = await createDb();
+export async function setupWorld(opts: { upTo?: string } = {}): Promise<World> {
+  const db = await createDb(opts);
   const owner = uid();
   const manager = uid();
   const manager2 = uid();
