@@ -125,6 +125,8 @@ export interface BookingDetail {
   schedules: Schedule[];
   /** the tariffs of a booking that has two or more, in order */
   tariffs?: BookingTariff[];
+  /** the units given to the booking (empty for an older booking or a cancelled one) */
+  units?: string[];
   revisions: Revision[];
   adjustments: Adjustment[];
   timeline: { id: number; text: string; at: string }[];
@@ -219,9 +221,21 @@ export async function loadBookingDetail(
       if (lines.error) throw new Error("tariffs");
       tariffs = lines.data ?? [];
     }
+    // the units given to this booking (a cancelled booking has handed them back)
+    const alloc = await supabase
+      .from("booking_unit_allocations")
+      .select("accommodation_units(unit_label)")
+      .eq("booking_id", id)
+      .eq("status", "active");
+    if (alloc.error) throw new Error("units");
+    const units = (alloc.data ?? [])
+      .map((a) => a.accommodation_units?.unit_label)
+      .filter((x): x is string => !!x)
+      .sort((x, y) => x.localeCompare(y, "en", { numeric: true }));
     return {
       booking,
       tariffs,
+      units,
       financials: fin.data ?? null,
       resort: resort.data
         ? {

@@ -8,8 +8,6 @@ import {
   cancelBooking,
   cancelWithRefund,
   changeCancellationCharge,
-  createBooking,
-  createBookingLines,
   createBookingWithAdvance,
   planPreview,
   setBookingStatus,
@@ -102,26 +100,25 @@ export async function createBookingAction(
     built = buildPayload(values, "create");
   }
   const { payload, plan } = built;
-  let r;
-  if (advance && paid && "paise" in paid)
-    // saved together: if the money cannot be recorded, no booking is made either
-    r = await createBookingWithAdvance(
-      payload,
-      plan,
-      {
-        amount_paise: paid.paise,
-        method: advance.method,
-        provider_id:
-          advance.method === "cash" || advance.providerId === ""
-            ? null
-            : Number(advance.providerId),
-        provider_other: advance.providerOther.trim() || null,
-        payment_date: values.bookingDate,
-      },
-      idempotencyKey,
-    );
-  else if (lines) r = await createBookingLines(payload, plan, idempotencyKey);
-  else r = await createBooking(payload, plan, idempotencyKey);
+  // saved together with its advance (if any), and the units are given in the same step: if the money cannot be
+  // recorded or no unit is free, no booking is made either
+  const r = await createBookingWithAdvance(
+    payload,
+    plan,
+    advance && paid && "paise" in paid
+      ? {
+          amount_paise: paid.paise,
+          method: advance.method,
+          provider_id:
+            advance.method === "cash" || advance.providerId === ""
+              ? null
+              : Number(advance.providerId),
+          provider_other: advance.providerOther.trim() || null,
+          payment_date: values.bookingDate,
+        }
+      : null,
+    idempotencyKey,
+  );
   if (!r.ok) return asFail(r);
   const d = r.data as { id: string; booking_code: string; duplicate?: boolean };
   revalidatePath("/bookings");

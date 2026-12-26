@@ -2,7 +2,7 @@
  * Migration 29: a booking and its advance are saved together, against the REAL database rules, with the payload the Add
  * Booking screen builds. Expected values by hand. ADVDB-..
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { expectDbError } from "./harness";
 import { dateOffset, setupWorld, uid, type World } from "./fixtures";
 import { buildPayload, emptyForm } from "@/lib/bookings/form";
@@ -67,6 +67,13 @@ async function save(
   return r as { id: string; duplicate: boolean };
 }
 
+// these tests are about money: every test saves on the same days, so the units are handed back after each one
+const releaseUnits = () =>
+  q(
+    `update public.booking_unit_allocations set status = 'cancelled' where status = 'active'`,
+  );
+afterEach(releaseUnits);
+
 const counts = async () => {
   const [c] = await q<{ b: number; p: number }>(
     `select (select count(*) from public.bookings)::int b, (select count(*) from public.payments)::int p`,
@@ -98,6 +105,7 @@ describe("booking and advance in one step (ADVDB-..)", () => {
   it("ADVDB-02: the same with several tariffs, and a full payment leaves nothing pending", async () => {
     const a = await save(screen(true, 5000), 5000);
     expect(await money(a.id)).toEqual([R(5000), 0, R(10600)]);
+    await releaseUnits();
     const b = await save(screen(true, 15600), 15600);
     expect(await money(b.id)).toEqual([R(15600), 0, 0]);
   });

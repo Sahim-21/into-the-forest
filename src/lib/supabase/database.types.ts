@@ -1849,6 +1849,10 @@ export type Database = {
         Args: { p_files: Json; p_idem: string; p_payload: Json };
         Returns: Json;
       };
+      allocate_booking_units: {
+        Args: { p_booking: string };
+        Returns: number;
+      };
       apply_plan_change: {
         Args: {
           p_adj_source: Database["public"]["Enums"]["adjustment_source"];
