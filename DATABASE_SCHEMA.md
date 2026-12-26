@@ -637,7 +637,7 @@ Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+
 - **35:** units are given when a booking is saved: `allocate_booking_units`, trigger `sync_booking_units`, and `create_booking_with_advance` now gives the units and takes the advance as optional. Applied to hosted 2026-12-27.
 - **36:** `bookings.sheets_sync_status`, `sheets_sync_attempts`, `last_synced_at` and the trigger `trg_25_reset_sheets_sync`. Applied to hosted 2026-12-27. Nothing syncs yet.
 - **37:** `update_booking` now saves a guest typed on Edit Booking as a new guest and links the booking to it. Applied to hosted 2026-12-27.
-- **38:** `sheets_units`, `sheets_sync_snapshot`, `mark_sheets_sync` (service role only). While `mark_sheets_sync` writes, the version, "last updated" and history triggers on `bookings` stand down. Not applied to hosted yet.
+- **38:** `sheets_units`, `sheets_sync_snapshot`, `mark_sheets_sync` (service role only). While `mark_sheets_sync` writes, the version, "last updated" and history triggers on `bookings` stand down. Applied to hosted 2026-12-27.
 - **29 (applied to hosted 2026-11-28; hosted then equalled a local rebuild of migrations 1 to 29, 128 functions):** `create_booking_with_advance` saves a booking and records its advance in one transaction.
 
 Checked on 2026-11-28 after applying: the hosted definitions equal a local rebuild of migrations 1 to 28 (line endings and NOT NULL catalog entries ignored); 22 tables, 127 functions; row counts unchanged. The hosted project had no migration history table; migrations 1 to 25 were recorded as applied first.
