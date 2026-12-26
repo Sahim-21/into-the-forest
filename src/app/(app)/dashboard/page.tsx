@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import CollectionChartLoader from "@/components/app/dashboard/collection-chart-loader";
 import { DashboardView } from "@/components/app/dashboard/dashboard-view";
+import { SheetSyncNotice } from "@/components/app/dashboard/sheet-sync-notice";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { describeOwnerEvent, type AuditRow } from "@/lib/accounts/rules";
 import { loadCancellations, loadRevenue } from "@/lib/cancellations/data";
@@ -76,6 +77,7 @@ export default async function DashboardPage({
       notices={
         <Suspense fallback={null}>
           <OwnerNotices isOwner={user.role === "owner"} />
+          {user.role === "owner" ? <SheetSync /> : null}
         </Suspense>
       }
     />
@@ -103,6 +105,16 @@ async function loadNotices() {
     .filter((x): x is { at: string; text: string } => x.text !== null)
     .slice(0, 8);
   return { lines, owners: owners as number | null };
+}
+
+/** Bookings still to be written to the Google Sheets. Read with the Owner's own login. */
+async function SheetSync() {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("bookings")
+    .select("id", { count: "exact", head: true })
+    .neq("sheets_sync_status", "synced");
+  return <SheetSyncNotice waiting={count ?? 0} />;
 }
 
 async function OwnerNotices({ isOwner }: { isOwner: boolean }) {

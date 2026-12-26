@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import type { SheetsApi } from "./api";
 import {
   dateLabel,
+  monthOf,
   monthTabRequests,
   occupiedDays,
   rowLabel,
@@ -51,6 +52,12 @@ export interface SyncStore {
   /** Keeps the turn. False once anyone else has had it since. */
   renew(holder: string, seconds: number): Promise<boolean>;
   release(holder: string): Promise<boolean>;
+  /** What still needs writing (migration 40). */
+  backlog(
+    limit: number,
+    maxFailures: number | null,
+    first: string | null,
+  ): Promise<{ waiting: number; ids: string[] }>;
 }
 export interface SyncDeps {
   store: SyncStore;
@@ -89,12 +96,15 @@ export async function ensureMonthTab(
   const title = tabTitle(year, month);
   const find = async () =>
     (await sheets.tabs(spreadsheetId)).find((t) => t.title === title);
-  const there = await find();
+  const tabs = await sheets.tabs(spreadsheetId);
+  const there = tabs.find((t) => t.title === title);
   if (there) return there.sheetId;
+  // months stay in date order: before the first later month, else at the end
+  const later = tabs.findIndex((t) => monthOf(t.title) > year * 100 + month);
   try {
     await sheets.batchUpdate(
       spreadsheetId,
-      monthTabRequests(year, month, units),
+      monthTabRequests(year, month, units, later < 0 ? tabs.length : later),
     );
   } catch (error) {
     // someone else may have made it a moment ago

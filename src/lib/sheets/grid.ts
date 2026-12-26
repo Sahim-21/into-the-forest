@@ -35,6 +35,13 @@ const MONTHS = [
 export const tabTitle = (year: number, month: number) =>
   `${MONTHS[month - 1]} ${year}`;
 
+/** A month tab's place in time (2027 January is 202701). 0 for any other tab. */
+export function monthOf(title: string): number {
+  const [name, year] = title.split(" ");
+  const month = MONTHS.indexOf(name) + 1;
+  return month && /^\d{4}$/.test(year ?? "") ? Number(year) * 100 + month : 0;
+}
+
 export const dateLabel = (isoDate: string) =>
   `${Number(isoDate.slice(8, 10))} ${MONTHS[Number(isoDate.slice(5, 7)) - 1].slice(0, 3)}`;
 
@@ -58,6 +65,8 @@ export function monthTabRequests(
   year: number,
   month: number,
   units: Unit[],
+  /** Where the tab goes among the tabs, from 0. */
+  index?: number,
 ): object[] {
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   // the same id for the same month: two people creating it at once cannot make two
@@ -113,6 +122,7 @@ export function monthTabRequests(
         properties: {
           sheetId,
           title: tabTitle(year, month),
+          index,
           gridProperties: {
             rowCount: rows.length,
             columnCount: days + 1,

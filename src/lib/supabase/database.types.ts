@@ -2851,6 +2851,14 @@ export type Database = {
         Args: { p_active: boolean; p_id: string };
         Returns: undefined;
       };
+      sheets_sync_backlog: {
+        Args: {
+          p_first?: string;
+          p_limit: number;
+          p_max_failures?: number;
+        };
+        Returns: Json;
+      };
       sheets_sync_snapshot: {
         Args: { p_booking: string };
         Returns: Json;

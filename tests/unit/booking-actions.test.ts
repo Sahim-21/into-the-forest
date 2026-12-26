@@ -16,7 +16,10 @@ const m = vi.hoisted(() => ({
   upsertProvider: vi.fn(),
   booking: { current: null as Record<string, unknown> | null },
   rpc: vi.fn(),
+  queueSheetSync: vi.fn(),
 }));
+
+vi.mock("@/lib/sheets/trigger", () => ({ queueSheetSync: m.queueSheetSync }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: m.requireUser }));
@@ -230,6 +233,7 @@ describe("create (ACT-U2..)", () => {
       "total_amount_paise",
     ])
       expect(payload).not.toHaveProperty(k);
+    expect(m.queueSheetSync).toHaveBeenLastCalledWith(ID); // sheets after a save
   });
   it("ACT-U3: pressing Save twice: the database's 'duplicate' answer is passed on (no second booking)", async () => {
     m.createBookingWithAdvance.mockResolvedValue({
@@ -285,6 +289,7 @@ describe("create (ACT-U2..)", () => {
       message: "New bookings cannot be added to a resort that is switched off.",
       errors: undefined,
     });
+    expect(m.queueSheetSync).not.toHaveBeenCalled(); // nothing saved
   });
 });
 
@@ -308,6 +313,7 @@ describe("edit (ACT-U7..)", () => {
     expect([id, version]).toEqual([ID, 2]);
     expect(opts.plan).toBeUndefined();
     expect(m.planPreview).not.toHaveBeenCalled();
+    expect(m.queueSheetSync).toHaveBeenLastCalledWith(ID);
   });
   it("ACT-U8: a changed amount needs a reason", async () => {
     const r = await edit(valid({ discount: "500" }));
@@ -413,6 +419,7 @@ describe("status, cancel, charge, plan (ACT-U12..)", () => {
       ).ok,
     ).toBe(false);
     expect(m.setBookingStatus).toHaveBeenCalledTimes(1);
+    expect(m.queueSheetSync).toHaveBeenCalledTimes(1);
   });
   const cancel = (over: Record<string, unknown> = {}) =>
     cancelBookingAction({
@@ -509,6 +516,7 @@ describe("status, cancel, charge, plan (ACT-U12..)", () => {
       data: { ...preview, amount_due_paise: 0, to_plan_paise: 0 },
     });
     expect((await cancel({ charge: "0", plan: [] })).ok).toBe(true);
+    expect(m.queueSheetSync).toHaveBeenCalledTimes(2); // the refused one queued nothing
   });
   it("ACT-U14: cancel: a charge above the booking amount and a future date are refused; the reason is optional", async () => {
     expect(await cancel({ charge: "5001" })).toMatchObject({
