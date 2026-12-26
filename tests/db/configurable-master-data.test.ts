@@ -434,7 +434,7 @@ describe("CFG-CO: C/O categories and names are configured by Managers and Owners
     );
     expect(await booking(b.id)).toMatchObject({
       co_category_name: "Agent",
-      stay_type_name: "2-Sharing",
+      stay_type_name: "Couple Room",
       co_name: "Test Agent",
     });
     // a direct insert cannot invent them either
@@ -471,7 +471,7 @@ describe("CFG-CO: C/O categories and names are configured by Managers and Owners
       co_category_name: "Agent",
       co_mode: "listed",
       co_name: "Test Agent",
-      stay_type_name: "2-Sharing",
+      stay_type_name: "Couple Room",
     });
   });
 

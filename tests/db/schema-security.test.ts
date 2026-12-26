@@ -23,16 +23,22 @@ describe("migrations", () => {
 
   it("insert only reference data: stay types and payment providers", async () => {
     // (the world fixture adds users/resorts afterwards; reference data comes from migration 10)
-    const types = await q<{ name: string }>(
-      `select name from public.stay_types order by sort_order`,
+    const types = await q<{ name: string; is_active: boolean }>(
+      `select name, is_active from public.stay_types order by sort_order`,
     );
+    // migration 32: the four current stay types come first; the old sharing types stay but are switched off
     expect(types.map((t) => t.name)).toEqual([
+      "Wooden Cottage \u2013 12 Sharing",
+      "Wooden Cottage \u2013 15 Sharing",
+      "Glass Dormitory \u2013 20 Sharing",
+      "Couple Room",
       "2-Sharing",
       "4-Sharing",
       "8-Sharing",
       "12-Sharing",
       "24-Sharing",
     ]);
+    expect(types.filter((t) => t.is_active).length).toBe(4);
     const [{ n }] = await q<{ n: number }>(
       `select count(*)::int n from public.payment_providers`,
     );
