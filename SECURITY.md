@@ -110,7 +110,8 @@ Atomic multi-table financial operations (booking + ID + plan; approval + history
 
 - `.env*` is git-ignored, and a names-only `.env.example` is committed.
 - Secret scanning runs in CI. A test checks the built client bundle does not contain the Supabase secret key.
-- The Supabase secret key is used **only** for: (1) Auth admin calls in user management, (2) the PDF retry cron, and (3) the locally-run `create-first-user` and `recover-owner` scripts. Business writes always use the user's own session.
+- The Supabase secret key is used **only** for: (1) Auth admin calls in user management, (2) the PDF retry cron, (3) the locally-run `create-first-user` and `recover-owner` scripts, and (4) the spreadsheet sync (`src/lib/sheets/service.ts`), which calls only `sheets_units`, `sheets_sync_snapshot` and `mark_sheets_sync`; the last records the sync result and changes nothing else. Business writes always use the user's own session.
+- The Google service account key (`GOOGLE_SERVICE_ACCOUNT_JSON`, or a key file outside the project on a developer's computer) is server only. The Owner spreadsheet holds guest names: share it only with people allowed to see them.
 
 ## 5. File storage
 | Bucket | Public? | Contents | Max | Types |

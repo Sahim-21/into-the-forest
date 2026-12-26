@@ -20,7 +20,7 @@ const read = (p: string) => readFileSync(p, "utf8");
 const all = files(SRC);
 
 describe("secret key and client code (PDFS-01..)", () => {
-  it("PDFS-01: the secret-key client is imported only by the places SECURITY.md allows: user management and the one file-discard step", () => {
+  it("PDFS-01: the secret-key client is imported only by the places SECURITY.md allows: user management, the one file-discard step and the spreadsheet sync", () => {
     const users = all
       .filter((f) => /from "@\/lib\/supabase\/admin"/.test(read(f)))
       .map(rel);
@@ -28,6 +28,7 @@ describe("secret key and client code (PDFS-01..)", () => {
       [
         "src/lib/accounts/actions.ts",
         "src/lib/auth/actions.ts",
+        "src/lib/sheets/service.ts",
         "src/lib/storage/actions.ts",
       ].sort(),
     );
