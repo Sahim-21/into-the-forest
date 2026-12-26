@@ -6,8 +6,12 @@
  * holding that unit on that day, or blank. So a cancellation or a move clears the old cells, without blanking a cell
  * that another booking has since taken.
  *
+ * Syncs take turns (migration 39): the booking is read only once the turn is held, so a sync that waited writes what
+ * is true now.
+ *
  * Takes its database and Sheets access as arguments; service.ts supplies the real ones.
  */
+import { randomUUID } from "node:crypto";
 import type { SheetsApi } from "./api";
 import {
   dateLabel,
@@ -42,12 +46,32 @@ export interface SyncStore {
     version: number,
     result: "synced" | "failed",
   ): Promise<boolean>;
+  /** Takes the one turn if it is free. */
+  claim(holder: string, seconds: number): Promise<boolean>;
+  /** Keeps the turn. False once anyone else has had it since. */
+  renew(holder: string, seconds: number): Promise<boolean>;
+  release(holder: string): Promise<boolean>;
 }
 export interface SyncDeps {
   store: SyncStore;
   sheets: SheetsApi;
   ownerSheetId: string;
   availabilitySheetId: string;
+  /** How long to wait for the turn, and how often to ask. */
+  waitMs?: number;
+  pollMs?: number;
+}
+
+/**
+ * How long a turn lasts unless renewed. It is renewed before every call to Google, and one call (sign-in included)
+ * gives up after 40 seconds, so a turn cannot run out under a call in progress.
+ */
+export const LEASE_SECONDS = 60;
+
+class TurnLost extends Error {
+  constructor() {
+    super("Another sync took over.");
+  }
 }
 export type SyncResult =
   | { status: "synced"; cellsWritten: number }
@@ -186,8 +210,66 @@ async function writeCells(
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** Never throws: the result says what happened. */
+/** The same Sheets access, renewing the turn before each call. */
+function whileHeld(
+  sheets: SheetsApi,
+  store: SyncStore,
+  holder: string,
+): SheetsApi {
+  const keep = async () => {
+    if (!(await store.renew(holder, LEASE_SECONDS))) throw new TurnLost();
+  };
+  return {
+    async tabs(id) {
+      await keep();
+      return sheets.tabs(id);
+    },
+    async values(id, title) {
+      await keep();
+      return sheets.values(id, title);
+    },
+    async batchUpdate(id, requests) {
+      await keep();
+      return sheets.batchUpdate(id, requests);
+    },
+  };
+}
+
+/**
+ * Waits for the turn, syncs the booking, gives the turn up. Never throws: the result says what happened. A booking
+ * that could not get a turn stays 'pending'.
+ */
 export async function syncBooking(
+  deps: SyncDeps,
+  bookingId: string,
+): Promise<SyncResult> {
+  const holder = randomUUID();
+  const { store, waitMs = 30_000, pollMs = 500 } = deps;
+  try {
+    const giveUpAt = Date.now() + waitMs;
+    while (!(await store.claim(holder, LEASE_SECONDS))) {
+      if (Date.now() >= giveUpAt) {
+        return { status: "pending", reason: "Another sync is still running." };
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  } catch (error) {
+    const reason = message(error);
+    console.error(`Sheet sync of booking ${bookingId} failed: ${reason}`);
+    return { status: "pending", reason };
+  }
+  try {
+    const sheets = whileHeld(deps.sheets, store, holder);
+    return await syncHeld({ ...deps, sheets }, bookingId);
+  } finally {
+    // if this fails the turn simply runs out
+    await store.release(holder).catch((error: unknown) => {
+      console.error(`Sheet sync turn not released: ${message(error)}`);
+    });
+  }
+}
+
+async function syncHeld(
   deps: SyncDeps,
   bookingId: string,
 ): Promise<SyncResult> {
@@ -216,7 +298,9 @@ export async function syncBooking(
   } catch (error) {
     const reason = message(error);
     console.error(`Sheet sync of booking ${bookingId} failed: ${reason}`);
-    if (version === undefined) return { status: "pending", reason };
+    if (version === undefined || error instanceof TurnLost) {
+      return { status: "pending", reason };
+    }
     try {
       return (await deps.store.mark(bookingId, version, "failed"))
         ? { status: "failed", reason }

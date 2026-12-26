@@ -42,6 +42,27 @@ function databaseStore(): SyncStore {
         }),
       );
     },
+    async claim(holder, seconds) {
+      return unwrap<boolean>(
+        await db.rpc("claim_sheets_sync_lock", {
+          p_holder: holder,
+          p_seconds: seconds,
+        }),
+      );
+    },
+    async renew(holder, seconds) {
+      return unwrap<boolean>(
+        await db.rpc("renew_sheets_sync_lock", {
+          p_holder: holder,
+          p_seconds: seconds,
+        }),
+      );
+    },
+    async release(holder) {
+      return unwrap<boolean>(
+        await db.rpc("release_sheets_sync_lock", { p_holder: holder }),
+      );
+    },
   };
 }
 

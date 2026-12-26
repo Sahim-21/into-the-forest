@@ -4,13 +4,38 @@ import type { Snapshot, SyncStore } from "@/lib/sheets/sync";
 import type { Unit } from "@/lib/sheets/grid";
 import { createBooking, dateOffset, type World } from "./fixtures";
 
+/** Runs one query as the server and returns its column "r". */
+type One = <T>(sql: string, params?: unknown[]) => Promise<T>;
+
 export function testStore(w: World): SyncStore {
-  const one = <T>(sql: string, params: unknown[] = []) =>
-    w.db.as({ role: "service_role" }, async () => {
-      const [row] = await w.db.q<{ r: T }>(sql, params);
-      return row.r;
-    });
+  // one connection: two calls at once would swap each other's role, so they queue
+  let last: Promise<unknown> = Promise.resolve();
+  return storeOn(<T>(sql: string, params: unknown[] = []) => {
+    const next = last.then(() =>
+      w.db.as({ role: "service_role" }, async () => {
+        const [row] = await w.db.q<{ r: T }>(sql, params);
+        return row.r;
+      }),
+    );
+    last = next.catch(() => undefined);
+    return next;
+  });
+}
+
+export function storeOn(one: One): SyncStore {
   return {
+    claim: (holder, seconds) =>
+      one<boolean>(`select public.claim_sheets_sync_lock($1, $2) r`, [
+        holder,
+        seconds,
+      ]),
+    renew: (holder, seconds) =>
+      one<boolean>(`select public.renew_sheets_sync_lock($1, $2) r`, [
+        holder,
+        seconds,
+      ]),
+    release: (holder) =>
+      one<boolean>(`select public.release_sheets_sync_lock($1) r`, [holder]),
     units: () => one<Unit[]>(`select public.sheets_units() r`),
     snapshot: (id) =>
       one<Snapshot | null>(`select public.sheets_sync_snapshot($1) r`, [id]),
