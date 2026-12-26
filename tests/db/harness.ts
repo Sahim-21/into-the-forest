@@ -19,6 +19,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
 
 // (the override exists only so the mutation check below can point the tests at a deliberately broken copy)
 export const MIGRATIONS_DIR =
@@ -122,7 +123,7 @@ export async function createDb(opts: { upTo?: string } = {}): Promise<TestDb> {
       rest,
     );
   }
-  const pg = new PGlite({ extensions: { pg_trgm } });
+  const pg = new PGlite({ extensions: { pg_trgm, btree_gist } });
   await pg.exec(SUPABASE_STANDIN);
   for (const file of first) {
     const sql = readFileSync(join(MIGRATIONS_DIR, file), "utf8");

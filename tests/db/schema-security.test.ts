@@ -77,9 +77,9 @@ describe("migrations", () => {
       { name: "Own", name_mode: "typed" },
       { name: "Direct", name_mode: "none" },
     ]);
-    // the only audit entries are the starting master data of migrations 10, 17 and 18 (system, no user)
+    // the only audit entries are the starting master data of migrations 10, 17, 18 and 33 (system, no user)
     const odd = await db.q(
-      `select 1 from public.audit_logs where table_name not in ('stay_types', 'payment_providers', 'co_categories', 'resorts') or actor_id is not null`,
+      `select 1 from public.audit_logs where table_name not in ('stay_types', 'payment_providers', 'co_categories', 'resorts', 'accommodation_units') or actor_id is not null`,
     );
     expect(odd).toEqual([]);
   }, 120_000);
