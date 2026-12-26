@@ -5,6 +5,7 @@
  * UPAR-01, 02 and 05..07 are deterministic: session A saves inside an open transaction, session B saves while A is still
  * uncommitted, and the test reads pg_stat_activity to prove B is really waiting on A before A commits.
  */
+// FLAKE, unresolved (not blocking): 2 early local runs stopped short (4 of 9, then 0 of 9) with no assertion failure shown; 35 later runs were complete. Revisit if it recurs.
 import pg from "pg";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { dateOffset, setupWorld, uid, type World } from "./fixtures";
