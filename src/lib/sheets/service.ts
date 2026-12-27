@@ -132,9 +132,12 @@ export const syncAfterSave = (bookingId: string) =>
 export const retryUnsynced = () =>
   run({ limit: 20, maxFailures: null, budgetMs: 45_000 });
 
-/** The once-a-day backstop. */
+/**
+ * The once-a-day backstop. It also tries the ones that have failed too often to be retried by a save, so that an
+ * outage mends itself; one that is broken for good costs one try a day.
+ */
 export const dailySync = () =>
-  run({ limit: 100, maxFailures: MAX_FAILURES, budgetMs: 240_000 });
+  run({ limit: 100, maxFailures: null, budgetMs: 240_000 });
 
 export async function syncBookingToSheets(
   bookingId: string,

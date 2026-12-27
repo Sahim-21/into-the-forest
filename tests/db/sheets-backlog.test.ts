@@ -91,6 +91,26 @@ describe("SHB: retries and tab order", () => {
     ).toMatchObject({ synced: 1 });
   });
 
+  it("SHB-07: with no cap (the daily job) one that failed many times is written, after the less tried", async () => {
+    const { fake, deps } = setup();
+    const often = await book("Failed often");
+    const fresh = await book("Never tried");
+    await failedTimes(often, MAX_FAILURES + 20);
+    expect((await deps.store.backlog(100, null, null)).ids).toEqual([
+      fresh,
+      often,
+    ]);
+    expect(
+      await runBacklog(deps, {
+        limit: 100,
+        maxFailures: null,
+        budgetMs: 60_000,
+      }),
+    ).toMatchObject({ synced: 2 });
+    expect((await bookingState(w, often)).status).toBe("synced");
+    expect(fake.marked("owner").join()).toContain("Failed often");
+  });
+
   it("SHB-04: Google being down fails them without throwing; a later run writes them", async () => {
     const { fake, deps } = setup();
     const id = await book("Outage");

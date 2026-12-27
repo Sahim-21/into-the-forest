@@ -4,7 +4,7 @@
  */
 import { syncBooking, type SyncDeps } from "./sync";
 
-/** How many older bookings a save retries, and after how many failures the app stops retrying one by itself. */
+/** How many older bookings a save retries, and after how many failures a save stops retrying one. */
 export const RETRY_WITH_SAVE = 3;
 export const MAX_FAILURES = 5;
 
