@@ -63,6 +63,8 @@ export const DB_ERROR_MESSAGES: Record<string, string> = {
   CO_TYPE_MISMATCH:
     "Please choose a C/O category and, if it has a list, a name from that list.",
   CO_INACTIVE: "This C/O category or name is switched off.",
+  UNIT_TAKEN:
+    "That room is already booked on those days. Please choose another room.",
   NO_UNIT_FREE:
     "Every unit of this stay type is already booked on those days. Please choose other days or another stay type.",
   STAY_TYPE_INACTIVE: "Please choose a stay type that is switched on.",

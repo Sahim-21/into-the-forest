@@ -51,6 +51,8 @@ export const bookingFormSchema = z.object({
 export const saveNewBookingSchema = z.object({
   values: bookingFormSchema,
   idempotencyKey: uuid,
+  /** the room chosen for each tariff line; null or left out = the system picks */
+  unitIds: z.array(uuid.nullable()).max(10).optional(),
   /** the money taken now; left out when there is no advance */
   advance: z
     .object({
@@ -81,6 +83,8 @@ export const saveEditBookingSchema = z.object({
   /** the plan is sent only when the plan section was used; null = leave the plan as it is */
   sendPlan: z.boolean(),
   movePaise: z.number().int().min(0).max(1_000_000_000_000_000),
+  /** sent only when the booking moves to another room */
+  unitId: uuid.nullable().optional(),
 });
 
 export const statusSchema = z.object({

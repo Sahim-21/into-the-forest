@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { RoomSelect, useRooms } from "@/components/app/bookings/room-select";
+import { chosenRooms } from "@/lib/bookings/rooms";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,6 +82,21 @@ export function BookingForm({
   const [suggestions, setSuggestions] = useState<GuestSuggestion[]>([]);
   const [editCheck, setEditCheck] = useState<EditPlanCheck | null>(null);
   const [movePaise, setMovePaise] = useState(0);
+  // Edit only: the room. Add Booking has its own screen.
+  const [wantedRoom, setWantedRoom] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const rooms = useRooms(
+    mode === "edit" ? v.checkInDate : "",
+    v.checkOutDate,
+    edit?.bookingId ?? null,
+    reload,
+  );
+  const [roomChoice] = chosenRooms(rooms?.rooms ?? [], [
+    { stayTypeId: v.stayTypeId, wanted: wantedRoom ?? rooms?.current ?? null },
+  ]);
+  // sent only when it is a change
+  const newRoom =
+    roomChoice.roomId !== rooms?.current ? roomChoice.roomId : null;
 
   const set = (patch: Partial<BookingFormValues>) =>
     setV((x) => ({ ...x, ...patch }));
@@ -123,6 +140,9 @@ export function BookingForm({
     const errs = validateBooking(v, { mode, amountChanged: !!amountChanged });
     if (amountChanged && editCheck && editCheck.problems.length > 0)
       errs.plan = editCheck.problems[0];
+    // a booking that has a room must keep one; an older one without may stay so
+    if (rooms?.current && !roomChoice.roomId)
+      errs.room = "Please choose a room / block.";
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       setMessage("Please check the highlighted fields.");
@@ -138,10 +158,12 @@ export function BookingForm({
               values: v,
               sendPlan: !!amountChanged || movePaise > 0,
               movePaise,
+              unitId: newRoom,
             });
       if (!res.ok) {
         setMessage(res.message);
         if (res.errors) setErrors(res.errors);
+        setReload((n) => n + 1);
         return;
       }
       const id =
@@ -368,6 +390,19 @@ export function BookingForm({
             error={errors.stayTypeId}
           />
         </div>
+        {mode === "edit" ? (
+          <div className="sm:max-w-64">
+            <RoomSelect
+              id="room"
+              label="Room / block"
+              rooms={rooms}
+              stayTypeId={v.stayTypeId}
+              choice={roomChoice}
+              onChange={setWantedRoom}
+              error={errors.room}
+            />
+          </div>
+        ) : null}
         <div className="grid gap-1 sm:max-w-64">
           <Label htmlFor="tariff">Tariff per person (₹)</Label>
           <Input

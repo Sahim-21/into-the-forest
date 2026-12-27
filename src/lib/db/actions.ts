@@ -73,6 +73,23 @@ export const updateBooking = async (
     p_reason: opts.reason ?? null,
   });
 
+export const updateBookingWithUnit = async (
+  id: string,
+  expectedVersion: number,
+  payload: Json,
+  unitId: string,
+  opts: { plan?: Json[]; moveOverduePaise?: number; reason?: string } = {},
+) =>
+  run("update_booking_with_unit", {
+    p_id: id,
+    p_expected_version: expectedVersion,
+    p_payload: payload,
+    p_unit: unitId,
+    p_plan: opts.plan ?? null,
+    p_move_overdue: opts.moveOverduePaise ?? 0,
+    p_reason: opts.reason ?? null,
+  });
+
 /** Going backwards (checked-in → confirmed, checked-out → checked-in) needs a reason of at least 5 characters. */
 export const setBookingStatus = async (
   id: string,

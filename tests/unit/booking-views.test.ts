@@ -22,6 +22,9 @@ vi.mock("@/lib/bookings/actions", () => ({
   verifyPlanAction: vi.fn(),
 }));
 
+vi.mock("@/lib/bookings/rooms-actions", () => ({
+  roomsAction: vi.fn(async () => null),
+}));
 vi.mock("@/lib/payments/actions", () => ({
   addMoneyAction: vi.fn(),
   addSplitPaymentAction: vi.fn(),

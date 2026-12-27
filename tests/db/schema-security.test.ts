@@ -203,6 +203,7 @@ describe("Row Level Security and privileges (SEC-01..05)", () => {
       "set_resort_active",
       "today_ist",
       "update_booking",
+      "update_booking_with_unit",
       "update_waiting_payment",
       "update_waiting_refund",
       "upsert_co_category",
