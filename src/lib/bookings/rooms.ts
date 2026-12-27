@@ -23,41 +23,29 @@ export function overlaps(
 }
 
 export interface RoomChoice {
-  /** null when nothing is free, or the line has no stay type yet */
+  /** null until staff pick a room that can be had */
   roomId: string | null;
-  /** the room that was asked for and cannot be had */
+  /** the room that was picked and cannot be had */
   missed: string | null;
 }
 
 /**
- * Rooms asked for are given first; every other line then gets the first free one of its stay type, in the same order
- * as the database. No room is given to two lines.
+ * What each tariff line holds. Nothing is picked for staff. A pick is dropped when the room is taken, is already on an
+ * earlier line, or belongs to a stay type the line no longer has.
  */
-export function assignRooms(
+export function chosenRooms(
   rooms: readonly Room[],
   lines: readonly { stayTypeId: string; wanted: string | null }[],
 ): RoomChoice[] {
   const used = new Set<string>();
-  const asked = lines.map((line) => {
+  return lines.map((line) => {
     const room = rooms.find(
       (r) => r.id === line.wanted && r.stayTypeId === line.stayTypeId,
     );
-    if (!room) return { room: null, missed: null };
+    if (!room) return { roomId: null, missed: null };
     if (room.taken || used.has(room.id))
-      return { room: null, missed: room.label };
+      return { roomId: null, missed: room.label };
     used.add(room.id);
-    return { room: room.id, missed: null };
-  });
-  return lines.map((line, i) => {
-    let roomId = asked[i].room;
-    if (!roomId) {
-      roomId =
-        rooms.find(
-          (r) =>
-            r.stayTypeId === line.stayTypeId && !r.taken && !used.has(r.id),
-        )?.id ?? null;
-      if (roomId) used.add(roomId);
-    }
-    return { roomId, missed: asked[i].missed };
+    return { roomId: room.id, missed: null };
   });
 }

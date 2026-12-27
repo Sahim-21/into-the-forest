@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import type { RoomChoice } from "@/lib/bookings/rooms";
 import { roomsAction, type Rooms } from "@/lib/bookings/rooms-actions";
 
-/** The rooms for these days. Null while unknown; the save then picks a room itself. Change `reload` to ask again. */
+/** The rooms for these days. Null while unknown. Change `reload` to ask again. */
 export function useRooms(
   from: string,
   to: string,
@@ -34,6 +34,8 @@ export function RoomSelect({
   stayTypeId,
   choice,
   onChange,
+  usedElsewhere = [],
+  error,
 }: {
   id: string;
   label: string;
@@ -41,6 +43,9 @@ export function RoomSelect({
   stayTypeId: string;
   choice: RoomChoice | undefined;
   onChange: (roomId: string) => void;
+  /** rooms picked on the other tariff lines */
+  usedElsewhere?: (string | null)[];
+  error?: string;
 }) {
   const list = rooms?.rooms.filter((r) => r.stayTypeId === stayTypeId) ?? [];
   const waiting = !stayTypeId
@@ -58,21 +63,30 @@ export function RoomSelect({
         value={waiting ? "" : (choice?.roomId ?? "")}
         disabled={!!waiting}
         onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
         className="min-h-11 w-full rounded-lg border border-input bg-background px-2 text-base disabled:opacity-60 md:text-sm"
       >
-        {waiting ? <option value="">{waiting}</option> : null}
+        <option value="">{waiting ?? "Choose room"}</option>
         {waiting
           ? null
-          : list.map((r) => (
-              <option key={r.id} value={r.id} disabled={r.taken}>
-                {r.label}
-                {r.taken ? " (booked)" : ""}
-              </option>
-            ))}
+          : list.map((r) => {
+              const elsewhere = usedElsewhere.includes(r.id);
+              return (
+                <option key={r.id} value={r.id} disabled={r.taken || elsewhere}>
+                  {r.label}
+                  {r.taken ? " (booked)" : elsewhere ? " (chosen above)" : ""}
+                </option>
+              );
+            })}
       </select>
       {!waiting && choice?.missed ? (
         <p role="status" className="text-sm font-medium text-destructive">
-          {choice.missed} is not free. Another was selected.
+          {choice.missed} is not free. Please choose another.
+        </p>
+      ) : null}
+      {error && !choice?.roomId ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
         </p>
       ) : null}
     </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { RoomSelect, useRooms } from "@/components/app/bookings/room-select";
-import { assignRooms } from "@/lib/bookings/rooms";
+import { chosenRooms } from "@/lib/bookings/rooms";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,16 +91,12 @@ export function BookingForm({
     edit?.bookingId ?? null,
     reload,
   );
-  const [roomChoice] = assignRooms(rooms?.rooms ?? [], [
+  const [roomChoice] = chosenRooms(rooms?.rooms ?? [], [
     { stayTypeId: v.stayTypeId, wanted: wantedRoom ?? rooms?.current ?? null },
   ]);
-  // sent only when it is a change; a booking without a room gets one only if staff pick it
+  // sent only when it is a change
   const newRoom =
-    rooms &&
-    (rooms.current || wantedRoom) &&
-    roomChoice.roomId !== rooms.current
-      ? roomChoice.roomId
-      : null;
+    roomChoice.roomId !== rooms?.current ? roomChoice.roomId : null;
 
   const set = (patch: Partial<BookingFormValues>) =>
     setV((x) => ({ ...x, ...patch }));
@@ -144,6 +140,9 @@ export function BookingForm({
     const errs = validateBooking(v, { mode, amountChanged: !!amountChanged });
     if (amountChanged && editCheck && editCheck.problems.length > 0)
       errs.plan = editCheck.problems[0];
+    // a booking that has a room must keep one; an older one without may stay so
+    if (rooms?.current && !roomChoice.roomId)
+      errs.room = "Please choose a room / block.";
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       setMessage("Please check the highlighted fields.");
@@ -400,6 +399,7 @@ export function BookingForm({
               stayTypeId={v.stayTypeId}
               choice={roomChoice}
               onChange={setWantedRoom}
+              error={errors.room}
             />
           </div>
         ) : null}

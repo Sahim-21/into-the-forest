@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { RoomSelect, useRooms } from "@/components/app/bookings/room-select";
-import { assignRooms } from "@/lib/bookings/rooms";
+import { chosenRooms } from "@/lib/bookings/rooms";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -172,9 +172,9 @@ export function NewBookingForm({
   const severalLines = lines.length > 1;
   const hasAdvance = (totals.advancePaise ?? 0) > 0;
 
-  // the room each line gets: the one asked for, else the first free one
+  // nothing is picked for staff
   const rooms = useRooms(v.checkInDate, v.checkOutDate, null, reload);
-  const choices = assignRooms(
+  const choices = chosenRooms(
     rooms?.rooms ?? [],
     lines.map((l) => ({ stayTypeId: l.stayTypeId, wanted: l.room ?? null })),
   );
@@ -230,6 +230,8 @@ export function NewBookingForm({
     if (totals.advanceProblem) errs.advance = totals.advanceProblem;
     if (hasAdvance && paymentType === "")
       errs.paymentType = "Please choose how the advance was paid.";
+    if (choices.some((c) => !c.roomId))
+      errs.room = "Please choose a room / block.";
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       setMessage(
@@ -469,6 +471,10 @@ export function NewBookingForm({
                   stayTypeId={line.stayTypeId}
                   choice={choices[i]}
                   onChange={(room) => setLine(line.key, { room })}
+                  usedElsewhere={choices
+                    .filter((_, j) => j !== i)
+                    .map((c) => c.roomId)}
+                  error={errors.room}
                 />
                 <Field
                   id={`pax-${line.key}`}
