@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
+import { RoomSelect, useRooms } from "@/components/app/bookings/room-select";
+import { assignRooms } from "@/lib/bookings/rooms";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -93,9 +95,9 @@ const field = "min-h-11";
 const select =
   "min-h-11 w-full rounded-lg border border-input bg-background px-2 text-base md:text-sm";
 const card = "rounded-xl border bg-card p-3";
-// tariff | room type | people | line total | remove
+// tariff | stay type | room | people | line total | remove
 const lineGrid =
-  "grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1fr_0.6fr_1fr_2.75rem]";
+  "grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1.2fr_1fr_0.6fr_1fr_2.75rem]";
 
 function Field({
   id,
@@ -141,9 +143,10 @@ export function NewBookingForm({
 }) {
   const router = useRouter();
   const [v, setV] = useState<BookingFormValues>(initial);
-  const [lines, setLines] = useState<(TariffLine & { key: number })[]>([
-    { ...emptyLine(), key: 0 },
-  ]);
+  const [lines, setLines] = useState<
+    (TariffLine & { key: number; room?: string })[]
+  >([{ ...emptyLine(), key: 0 }]);
+  const [reload, setReload] = useState(0);
   const [nextKey, setNextKey] = useState(1);
   const [advance, setAdvance] = useState("");
   const [paymentType, setPaymentType] = useState<PaymentType | "">("");
@@ -155,7 +158,10 @@ export function NewBookingForm({
 
   const set = (patch: Partial<BookingFormValues>) =>
     setV((x) => ({ ...x, ...patch }));
-  const setLine = (key: number, patch: Partial<TariffLine>) =>
+  const setLine = (
+    key: number,
+    patch: Partial<TariffLine & { room: string }>,
+  ) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   const stay = stayFor(v.checkInDate, v.checkOutDate);
@@ -165,6 +171,13 @@ export function NewBookingForm({
   const totals = bookingTotals(lines, days, v, advance);
   const severalLines = lines.length > 1;
   const hasAdvance = (totals.advancePaise ?? 0) > 0;
+
+  // the room each line gets: the one asked for, else the first free one
+  const rooms = useRooms(v.checkInDate, v.checkOutDate, null, reload);
+  const choices = assignRooms(
+    rooms?.rooms ?? [],
+    lines.map((l) => ({ stayTypeId: l.stayTypeId, wanted: l.room ?? null })),
+  );
 
   // guests who already have this mobile number: "Use this guest"
   const canSuggest = !v.guestId && v.guestMobile.replace(/\D/g, "").length >= 5;
@@ -235,6 +248,7 @@ export function NewBookingForm({
       const res = await createBookingAction({
         values,
         idempotencyKey: idemKey,
+        unitIds: choices.map((c) => c.roomId),
         ...(severalLines ? { lines: sent } : {}),
         ...(hasAdvance && paymentType !== ""
           ? {
@@ -250,6 +264,7 @@ export function NewBookingForm({
       if (!res.ok) {
         setMessage(res.message);
         if (res.errors) setErrors(res.errors);
+        setReload((n) => n + 1); // someone may have just taken a room
         return;
       }
       router.push(`/bookings/${res.id}?saved=1`);
@@ -447,6 +462,14 @@ export function NewBookingForm({
                       ))}
                   </select>
                 </Field>
+                <RoomSelect
+                  id={`room-${line.key}`}
+                  label={`Room / block${n}`}
+                  rooms={rooms}
+                  stayTypeId={line.stayTypeId}
+                  choice={choices[i]}
+                  onChange={(room) => setLine(line.key, { room })}
+                />
                 <Field
                   id={`pax-${line.key}`}
                   label={`PAX${n}`}

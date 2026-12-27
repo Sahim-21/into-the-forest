@@ -2058,6 +2058,10 @@ export type Database = {
         Returns: undefined;
       };
       check_stay_type: { Args: { p_stay: number }; Returns: undefined };
+      choose_booking_units: {
+        Args: { p_booking: string; p_units: string[] };
+        Returns: undefined;
+      };
       claim_pdf_jobs: {
         Args: { p_max?: number };
         Returns: {
@@ -2876,6 +2880,18 @@ export type Database = {
           p_payload: Json;
           p_plan?: Json;
           p_reason?: string;
+        };
+        Returns: Json;
+      };
+      update_booking_with_unit: {
+        Args: {
+          p_expected_version: number;
+          p_id: string;
+          p_move_overdue?: number;
+          p_payload: Json;
+          p_plan?: Json;
+          p_reason?: string;
+          p_unit: string;
         };
         Returns: Json;
       };

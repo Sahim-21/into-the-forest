@@ -13,6 +13,7 @@ import {
   setBookingStatus,
   setPaymentSchedule,
   updateBooking,
+  updateBookingWithUnit,
   upsertCoEntry,
   upsertGuest,
   upsertProvider,
@@ -82,7 +83,7 @@ export async function createBookingAction(
   await requireUser();
   const p = saveNewBookingSchema.safeParse(input);
   if (!p.success) return zodFail(p.error);
-  const { values, lines, advance, idempotencyKey } = p.data;
+  const { values, lines, advance, idempotencyKey, unitIds = [] } = p.data;
   const paid = advance ? rupees(advance.amount, null) : null;
   if (advance) {
     if (!paid || "error" in paid || paid.paise <= 0)
@@ -101,6 +102,14 @@ export async function createBookingAction(
     built = buildPayload(values, "create");
   }
   const { payload, plan } = built;
+  // the chosen rooms travel with the booking, or with each of its tariff lines
+  const tariffs = (payload as { tariffs?: { unit_id?: string }[] }).tariffs;
+  if (tariffs)
+    tariffs.forEach((t, i) => {
+      const unit = unitIds[i];
+      if (unit) t.unit_id = unit;
+    });
+  else if (unitIds[0]) (payload as { unit_id?: string }).unit_id = unitIds[0];
   // saved together with its advance (if any), and the units are given in the same step: if the money cannot be
   // recorded or no unit is free, no booking is made either
   const r = await createBookingWithAdvance(
@@ -174,7 +183,8 @@ export async function updateBookingAction(
   await requireUser();
   const p = saveEditBookingSchema.safeParse(input);
   if (!p.success) return zodFail(p.error);
-  const { bookingId, expectedVersion, values, sendPlan, movePaise } = p.data;
+  const { bookingId, expectedVersion, values, sendPlan, movePaise, unitId } =
+    p.data;
   const cur = await currentBooking(bookingId);
   if (!cur) return fail("We could not find that booking.");
   if (cur.status === "cancelled" || cur.status === "no_show") {
@@ -203,14 +213,23 @@ export async function updateBookingAction(
       return fail(c.problems[0], { plan: c.problems[0] });
     planRows = plan;
   }
-  const r = await updateBooking(bookingId, expectedVersion, payload, {
+  const rest = {
     plan: planRows,
     moveOverduePaise: movePaise,
     reason:
       values.changeReason.trim() === ""
         ? undefined
         : values.changeReason.trim(),
-  });
+  };
+  const r = unitId
+    ? await updateBookingWithUnit(
+        bookingId,
+        expectedVersion,
+        payload,
+        unitId,
+        rest,
+      )
+    : await updateBooking(bookingId, expectedVersion, payload, rest);
   if (!r.ok) return asFail(r);
   queueSheetSync(bookingId);
   revalidatePath("/bookings");
