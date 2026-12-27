@@ -643,7 +643,7 @@ Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+
 - **38:** `sheets_units`, `sheets_sync_snapshot`, `mark_sheets_sync` (service role only). While `mark_sheets_sync` writes, the version, "last updated" and history triggers on `bookings` stand down. Applied to hosted 2026-12-27.
 - **39:** `sheets_sync_lock` and its three functions, so spreadsheet syncs run one at a time. Applied to hosted 2026-12-27.
 - **40:** `sheets_sync_backlog` (what is not yet in the spreadsheets, service role only) and its index. Applied to hosted 2026-12-27.
-- **41:** staff choose the room: `create_booking_with_advance` reads `unit_id`, and `update_booking_with_unit` moves a booking. A taken room refuses the save (`UNIT_TAKEN`). Not applied to hosted yet.
+- **41:** staff choose the room: `create_booking_with_advance` reads `unit_id`, and `update_booking_with_unit` moves a booking. A taken room refuses the save (`UNIT_TAKEN`). Applied to hosted 2026-12-27.
 
 **Spreadsheets (decided 2026-12-27):** both Google Sheets have one tab per month ("January 2027"), kept in date order, a column per date and a row per unit under its stay type. A stay over two months is written in both. Written just after a booking is saved, edited, cancelled or marked no-show; each save also retries up to 3 older unwritten bookings, saves stop retrying one after 5 failures, and the Owner's button and a daily job at 02:00 IST (the backstop) try it however often it has failed.
 - **29 (applied to hosted 2026-11-28; hosted then equalled a local rebuild of migrations 1 to 29, 128 functions):** `create_booking_with_advance` saves a booking and records its advance in one transaction.
