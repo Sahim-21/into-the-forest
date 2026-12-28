@@ -15,7 +15,13 @@ import {
   testStore,
 } from "./sheets-support";
 import { syncBooking, type SyncDeps } from "@/lib/sheets/sync";
-import { dateLabel, occupiedDays, tabTitle } from "@/lib/sheets/grid";
+import {
+  dateLabel,
+  occupiedDays,
+  tabTitle,
+  BANNER_ROWS,
+  headerRowOf,
+} from "@/lib/sheets/grid";
 
 let w: World;
 beforeAll(async () => {
@@ -80,8 +86,9 @@ describe("SHS: spreadsheet sync", () => {
       `Couple Room 1 | ${dateLabel(b)} | Two Months`,
     ]);
     const grid = await fake.api.values("owner", titles[0]);
-    expect(grid[0]).toHaveLength(Number(a.slice(8)) + 1);
-    expect(grid).toHaveLength(1 + 4 + 10);
+    expect(headerRowOf(grid)).toHaveLength(Number(a.slice(8)) + 1);
+    // the banner, the date row, four stay types and ten units
+    expect(grid).toHaveLength(BANNER_ROWS + 1 + 4 + 10);
   });
 
   it("SHS-03: a cancelled booking's cells are cleared in both", async () => {

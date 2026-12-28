@@ -67,11 +67,12 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
           continue;
         const grid = await read(id, title);
         tabs[`${book} | ${title}`] = grid;
-        for (const row of grid.slice(1))
+        const header = grid.findIndex((row) => row[0]?.text === "Date");
+        for (const row of grid.slice(header + 1))
           row.forEach((cell, c) => {
             if (cell.yellow)
               marked[book].push(
-                `${row[0].text} | ${grid[0][c].text} | ${cell.text}`,
+                `${row[0].text} | ${grid[header][c].text} | ${cell.text}`,
               );
           });
       }

@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import type { SheetsApi } from "./api";
 import {
   dateLabel,
+  headerRowOf,
   monthOf,
   monthTabRequests,
   occupiedDays,
@@ -181,7 +182,7 @@ async function writeCells(
         under < 0
           ? -1
           : grid.findIndex((row, i) => i > under && row[0] === label);
-      const columnIndex = grid[0]?.indexOf(dateLabel(day)) ?? -1;
+      const columnIndex = headerRowOf(grid)?.indexOf(dateLabel(day)) ?? -1;
       if (rowIndex < 0 || columnIndex < 0) {
         throw new Error(
           `The tab "${title}" has no cell for ${unit} on ${day}.`,
