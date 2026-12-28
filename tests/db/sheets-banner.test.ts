@@ -42,10 +42,10 @@ describe("SHN: banner and Date label", () => {
   it("SHN-01: a new tab has the banner, then the Date row, then the units", async () => {
     const fake = fakeSheets();
     await ensureMonthTab(fake.api, "owner", 2027, 1, units);
-    expect(BANNER_TEXT).toBe("For booking confirmation, Call 9686087040");
+    expect(BANNER_TEXT).toBe("For booking confirmation,\nCall 9686087040");
     expect(BANNER_ROWS).toBe(3);
     expect(await column(fake, "January 2027")).toEqual([
-      "",
+      BANNER_TEXT,
       "",
       "",
       "Date",
@@ -53,7 +53,6 @@ describe("SHN: banner and Date label", () => {
       "Couple Room 1",
     ]);
     const grid = await fake.api.values("owner", "January 2027");
-    expect(grid[0][1]).toBe(BANNER_TEXT);
     expect(grid[3][1]).toBe("1 Jan");
   });
 
@@ -61,6 +60,8 @@ describe("SHN: banner and Date label", () => {
     const requests = JSON.stringify(monthTabRequests(2027, 1, units));
     expect(requests).toContain('"frozenRowCount":4');
     expect(requests).toContain('"bold":true');
+    // in the first column, which stays on screen, and wrapped to fit it
+    expect(requests).toContain('"wrapStrategy":"WRAP"');
     expect(requests.match(/"red":1,"green":1,"blue":0/g)).toHaveLength(
       BANNER_ROWS * 32,
     );
@@ -92,7 +93,7 @@ describe("SHN: banner and Date label", () => {
     const before = await fake.api.values("owner", "January 2027");
     await fake.api.batchUpdate("owner", addBannerRequests(tab.sheetId, before));
     const after = await fake.api.values("owner", "January 2027");
-    expect(after[0][1]).toBe(BANNER_TEXT);
+    expect(after[0][0]).toBe(BANNER_TEXT);
     expect(after[3][0]).toBe("Date");
     expect(after[3].slice(1)).toEqual(before[0].slice(1));
     expect(after.slice(4)).toEqual(before.slice(1));
@@ -108,12 +109,9 @@ describe("SHN: banner and Date label", () => {
     const tab = await oldTab(fake);
     tab.cells.set("0,0", { text: "Date", yellow: false });
     const before = await fake.api.values("owner", "January 2027");
-    await fake.api.batchUpdate(
-      "owner",
-      addBannerRequests(tab.sheetId, before),
-    );
+    await fake.api.batchUpdate("owner", addBannerRequests(tab.sheetId, before));
     const after = await fake.api.values("owner", "January 2027");
-    expect(after[0][1]).toBe(BANNER_TEXT);
+    expect(after[0][0]).toBe(BANNER_TEXT);
     expect(after.slice(3)).toEqual(before);
   });
 

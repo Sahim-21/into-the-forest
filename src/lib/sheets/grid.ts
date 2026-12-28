@@ -45,7 +45,7 @@ export function monthOf(title: string): number {
   return month && /^\d{4}$/.test(year ?? "") ? Number(year) * 100 + month : 0;
 }
 
-export const BANNER_TEXT = "For booking confirmation, Call 9686087040";
+export const BANNER_TEXT = "For booking confirmation,\nCall 9686087040";
 export const BANNER_ROWS = 3;
 const DATE_LABEL = "Date";
 /** Tabs made before the banner called the corner "Unit". */
@@ -56,15 +56,16 @@ export const headerRowOf = (values: readonly string[][]) =>
   values.find((row) => row[0] === DATE_LABEL || row[0] === OLD_DATE_LABEL);
 
 /**
- * The yellow banner across the top rows. The first column is merged by itself because a merge may not cross a frozen
- * column.
+ * The yellow banner across the top rows. The text is in the first column, which stays on screen while scrolling, so
+ * the number shows on a narrow screen too. The rest is a second block because a merge may not cross a frozen column.
  */
 function bannerRequests(sheetId: number, columns: number): object[] {
   const format = {
     backgroundColor: YELLOW,
-    textFormat: { bold: true, fontSize: 16 },
-    horizontalAlignment: "LEFT",
+    textFormat: { bold: true, fontSize: 12 },
+    horizontalAlignment: "CENTER",
     verticalAlignment: "MIDDLE",
+    wrapStrategy: "WRAP",
   };
   const merge = (from: number, to: number) => ({
     mergeCells: {
@@ -85,7 +86,7 @@ function bannerRequests(sheetId: number, columns: number): object[] {
         rows: Array.from({ length: BANNER_ROWS }, (_, r) => ({
           values: Array.from({ length: columns }, (_, c) => ({
             ...(r === 0 &&
-              c === 1 && {
+              c === 0 && {
                 userEnteredValue: { stringValue: BANNER_TEXT },
               }),
             userEnteredFormat: format,
