@@ -16,6 +16,8 @@ export const rowLabel = (label: string, category: string) =>
   label === category ? "Unit 1" : label;
 
 export const YELLOW = { red: 1, green: 1, blue: 0 };
+/** Text on yellow. A shade off pure black, so that a phone's dark mode does not take it for "no colour chosen". */
+export const INK = { rgbColor: { red: 0.01, green: 0.01, blue: 0.01 } };
 const HEADER_GREY = { red: 0.85, green: 0.85, blue: 0.85 };
 const CATEGORY_GREY = { red: 0.93, green: 0.93, blue: 0.93 };
 
@@ -45,7 +47,7 @@ export function monthOf(title: string): number {
   return month && /^\d{4}$/.test(year ?? "") ? Number(year) * 100 + month : 0;
 }
 
-export const BANNER_TEXT = "For booking confirmation,\nCall 9686087040";
+export const BANNER_TEXT = "For booking confirmation, Call 9686087040";
 export const BANNER_ROWS = 3;
 const DATE_LABEL = "Date";
 /** Tabs made before the banner called the corner "Unit". */
@@ -56,30 +58,30 @@ export const headerRowOf = (values: readonly string[][]) =>
   values.find((row) => row[0] === DATE_LABEL || row[0] === OLD_DATE_LABEL);
 
 /**
- * The yellow banner across the top rows. The text is in the first column, which stays on screen while scrolling, so
- * the number shows on a narrow screen too. The rest is a second block because a merge may not cross a frozen column.
+ * The yellow banner: one small line across the top rows, from the first column, so that its start and the number show
+ * on a narrow screen. A merge may not cross a frozen column, so no column is frozen.
  */
 function bannerRequests(sheetId: number, columns: number): object[] {
   const format = {
     backgroundColor: YELLOW,
-    textFormat: { bold: true, fontSize: 12 },
-    horizontalAlignment: "CENTER",
+    textFormat: { bold: true, fontSize: 10, foregroundColorStyle: INK },
+    horizontalAlignment: "LEFT",
     verticalAlignment: "MIDDLE",
-    wrapStrategy: "WRAP",
   };
-  const merge = (from: number, to: number) => ({
-    mergeCells: {
-      range: {
-        sheetId,
-        startRowIndex: 0,
-        endRowIndex: BANNER_ROWS,
-        startColumnIndex: from,
-        endColumnIndex: to,
-      },
-      mergeType: "MERGE_ALL",
-    },
-  });
   return [
+    {
+      updateSheetProperties: {
+        properties: {
+          sheetId,
+          gridProperties: {
+            frozenRowCount: BANNER_ROWS + 1,
+            frozenColumnCount: 0,
+          },
+        },
+        fields:
+          "gridProperties.frozenRowCount,gridProperties.frozenColumnCount",
+      },
+    },
     {
       updateCells: {
         start: { sheetId, rowIndex: 0, columnIndex: 0 },
@@ -95,8 +97,18 @@ function bannerRequests(sheetId: number, columns: number): object[] {
         fields: "userEnteredValue,userEnteredFormat",
       },
     },
-    merge(0, 1),
-    merge(1, columns),
+    {
+      mergeCells: {
+        range: {
+          sheetId,
+          startRowIndex: 0,
+          endRowIndex: BANNER_ROWS,
+          startColumnIndex: 0,
+          endColumnIndex: columns,
+        },
+        mergeType: "MERGE_ALL",
+      },
+    },
   ];
 }
 
@@ -128,15 +140,6 @@ export function addBannerRequests(
         rows: [{ values: [{ userEnteredValue: { stringValue: DATE_LABEL } }] }],
         // the value only: the cell keeps its look
         fields: "userEnteredValue",
-      },
-    },
-    {
-      updateSheetProperties: {
-        properties: {
-          sheetId,
-          gridProperties: { frozenRowCount: BANNER_ROWS + 1 },
-        },
-        fields: "gridProperties.frozenRowCount",
       },
     },
   ];
@@ -227,7 +230,7 @@ export function monthTabRequests(
             rowCount: BANNER_ROWS + rows.length,
             columnCount: days + 1,
             frozenRowCount: BANNER_ROWS + 1,
-            frozenColumnCount: 1,
+            frozenColumnCount: 0,
           },
         },
       },

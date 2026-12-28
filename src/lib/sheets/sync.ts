@@ -16,6 +16,7 @@ import type { SheetsApi } from "./api";
 import {
   dateLabel,
   headerRowOf,
+  INK,
   monthOf,
   monthTabRequests,
   occupiedDays,
@@ -202,12 +203,16 @@ async function writeCells(
                       ...(withNames && {
                         userEnteredValue: { stringValue: name },
                       }),
-                      userEnteredFormat: { backgroundColor: YELLOW },
+                      userEnteredFormat: {
+                        backgroundColor: YELLOW,
+                        textFormat: { foregroundColorStyle: INK },
+                      },
                     },
               ],
             },
           ],
-          fields: "userEnteredValue,userEnteredFormat.backgroundColor",
+          fields:
+            "userEnteredValue,userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.foregroundColorStyle",
         },
       });
     }
