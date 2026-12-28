@@ -96,6 +96,19 @@ export function fakeSheets() {
             title: p.title,
             cells: new Map(),
           });
+        } else if (request.insertDimension) {
+          const { sheetId, startIndex, endIndex } =
+            request.insertDimension.range;
+          const tab = tabsOf(id).find((t) => t.sheetId === sheetId)!;
+          tab.cells = new Map(
+            [...tab.cells].map(([key, cell]) => {
+              const [r, c] = key.split(",").map(Number);
+              return [
+                `${r >= startIndex ? r + endIndex - startIndex : r},${c}`,
+                cell,
+              ];
+            }),
+          );
         } else if (request.updateCells) {
           const { start, rows } = request.updateCells;
           const tab = tabsOf(id).find((t) => t.sheetId === start.sheetId)!;
@@ -115,14 +128,20 @@ export function fakeSheets() {
   };
   /** Every yellow or named cell below the header, as "unit | date | text". */
   const marked = (id: string) =>
-    tabsOf(id).flatMap((tab) =>
-      [...tab.cells]
-        .filter(([, cell]) => cell.yellow)
+    tabsOf(id).flatMap((tab) => {
+      // the date row: below the banner, or first on an older tab
+      const header = Number(
+        [...tab.cells]
+          .find(([, c]) => c.text === "Date" || c.text === "Unit")![0]
+          .split(",")[0],
+      );
+      return [...tab.cells]
+        .filter(([key, cell]) => cell.yellow && parseInt(key) > header)
         .map(([key, cell]) => {
           const [r, c] = key.split(",").map(Number);
-          return `${tab.cells.get(`${r},0`)!.text} | ${tab.cells.get(`0,${c}`)!.text} | ${cell.text}`;
-        }),
-    );
+          return `${tab.cells.get(`${r},0`)!.text} | ${tab.cells.get(`${header},${c}`)!.text} | ${cell.text}`;
+        });
+    });
   return { api, state, tabsOf, marked };
 }
 

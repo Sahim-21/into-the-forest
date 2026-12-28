@@ -1,4 +1,7 @@
-/** The month grid: one column per date, one row per unit under its stay type's row. No network here. */
+/**
+ * The month grid: a banner, then the date row (one column per date), then one row per unit under its stay type's row.
+ * No network here.
+ */
 
 export interface Unit {
   label: string;
@@ -42,6 +45,102 @@ export function monthOf(title: string): number {
   return month && /^\d{4}$/.test(year ?? "") ? Number(year) * 100 + month : 0;
 }
 
+export const BANNER_TEXT = "For booking confirmation, Call 9686087040";
+export const BANNER_ROWS = 3;
+const DATE_LABEL = "Date";
+/** Tabs made before the banner called the corner "Unit". */
+const OLD_DATE_LABEL = "Unit";
+
+/** The row holding the dates, found by its corner label so that tabs with and without the banner both work. */
+export const headerRowOf = (values: readonly string[][]) =>
+  values.find((row) => row[0] === DATE_LABEL || row[0] === OLD_DATE_LABEL);
+
+/**
+ * The yellow banner across the top rows. The first column is merged by itself because a merge may not cross a frozen
+ * column.
+ */
+function bannerRequests(sheetId: number, columns: number): object[] {
+  const format = {
+    backgroundColor: YELLOW,
+    textFormat: { bold: true, fontSize: 16 },
+    horizontalAlignment: "LEFT",
+    verticalAlignment: "MIDDLE",
+  };
+  const merge = (from: number, to: number) => ({
+    mergeCells: {
+      range: {
+        sheetId,
+        startRowIndex: 0,
+        endRowIndex: BANNER_ROWS,
+        startColumnIndex: from,
+        endColumnIndex: to,
+      },
+      mergeType: "MERGE_ALL",
+    },
+  });
+  return [
+    {
+      updateCells: {
+        start: { sheetId, rowIndex: 0, columnIndex: 0 },
+        rows: Array.from({ length: BANNER_ROWS }, (_, r) => ({
+          values: Array.from({ length: columns }, (_, c) => ({
+            ...(r === 0 &&
+              c === 1 && {
+                userEnteredValue: { stringValue: BANNER_TEXT },
+              }),
+            userEnteredFormat: format,
+          })),
+        })),
+        fields: "userEnteredValue,userEnteredFormat",
+      },
+    },
+    merge(0, 1),
+    merge(1, columns),
+  ];
+}
+
+/**
+ * For a tab made before the banner: inserts its rows at the top, which moves every cell down as it is, and renames the
+ * corner. A tab with the banner has no date row first, so this is empty for it and running it twice changes nothing.
+ */
+export function addBannerRequests(
+  sheetId: number,
+  values: readonly string[][],
+): object[] {
+  if (!values.length || headerRowOf(values) !== values[0]) return [];
+  return [
+    {
+      insertDimension: {
+        range: {
+          sheetId,
+          dimension: "ROWS",
+          startIndex: 0,
+          endIndex: BANNER_ROWS,
+        },
+        inheritFromBefore: false,
+      },
+    },
+    ...bannerRequests(sheetId, values[0].length),
+    {
+      updateCells: {
+        start: { sheetId, rowIndex: BANNER_ROWS, columnIndex: 0 },
+        rows: [{ values: [{ userEnteredValue: { stringValue: DATE_LABEL } }] }],
+        // the value only: the cell keeps its look
+        fields: "userEnteredValue",
+      },
+    },
+    {
+      updateSheetProperties: {
+        properties: {
+          sheetId,
+          gridProperties: { frozenRowCount: BANNER_ROWS + 1 },
+        },
+        fields: "gridProperties.frozenRowCount",
+      },
+    },
+  ];
+}
+
 export const dateLabel = (isoDate: string) =>
   `${Number(isoDate.slice(8, 10))} ${MONTHS[Number(isoDate.slice(5, 7)) - 1].slice(0, 3)}`;
 
@@ -77,7 +176,7 @@ export function monthTabRequests(
   });
   const bold = { textFormat: { bold: true } };
 
-  const header = [cell("Unit", { ...bold, backgroundColor: HEADER_GREY })];
+  const header = [cell(DATE_LABEL, { ...bold, backgroundColor: HEADER_GREY })];
   for (let d = 1; d <= days; d++) {
     header.push(
       cell(`${d} ${MONTHS[month - 1].slice(0, 3)}`, {
@@ -124,9 +223,9 @@ export function monthTabRequests(
           title: tabTitle(year, month),
           index,
           gridProperties: {
-            rowCount: rows.length,
+            rowCount: BANNER_ROWS + rows.length,
             columnCount: days + 1,
-            frozenRowCount: 1,
+            frozenRowCount: BANNER_ROWS + 1,
             frozenColumnCount: 1,
           },
         },
@@ -134,11 +233,12 @@ export function monthTabRequests(
     },
     {
       updateCells: {
-        start: { sheetId, rowIndex: 0, columnIndex: 0 },
+        start: { sheetId, rowIndex: BANNER_ROWS, columnIndex: 0 },
         rows,
         fields: "userEnteredValue,userEnteredFormat",
       },
     },
+    ...bannerRequests(sheetId, days + 1),
     width(0, 1, 250),
     width(1, days + 1, 90),
   ];
