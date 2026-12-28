@@ -11,6 +11,9 @@ import {
 } from "@/lib/sheets/grid";
 import { ensureMonthTab, syncBooking, type SyncDeps } from "@/lib/sheets/sync";
 
+// dark black, set on purpose so that a phone does not choose the colour
+const BLACK = '{"rgbColor":{"red":0.01,"green":0.01,"blue":0.01}}';
+
 let w: World;
 beforeAll(async () => {
   w = await setupWorld();
@@ -42,7 +45,7 @@ describe("SHN: banner and Date label", () => {
   it("SHN-01: a new tab has the banner, then the Date row, then the units", async () => {
     const fake = fakeSheets();
     await ensureMonthTab(fake.api, "owner", 2027, 1, units);
-    expect(BANNER_TEXT).toBe("For booking confirmation,\nCall 9686087040");
+    expect(BANNER_TEXT).toBe("For booking confirmation, Call 9686087040");
     expect(BANNER_ROWS).toBe(3);
     expect(await column(fake, "January 2027")).toEqual([
       BANNER_TEXT,
@@ -60,8 +63,12 @@ describe("SHN: banner and Date label", () => {
     const requests = JSON.stringify(monthTabRequests(2027, 1, units));
     expect(requests).toContain('"frozenRowCount":4');
     expect(requests).toContain('"bold":true');
-    // in the first column, which stays on screen, and wrapped to fit it
-    expect(requests).toContain('"wrapStrategy":"WRAP"');
+    // one small line across the whole tab: no column is frozen, which a merge could not cross
+    expect(requests).toContain('"frozenColumnCount":0');
+    expect(requests).not.toContain('"frozenColumnCount":1');
+    expect(requests).toContain('"startColumnIndex":0,"endColumnIndex":32');
+    expect(requests).toContain('"fontSize":10');
+    expect(requests).toContain(`"foregroundColorStyle":${BLACK}`);
     expect(requests.match(/"red":1,"green":1,"blue":0/g)).toHaveLength(
       BANNER_ROWS * 32,
     );
@@ -85,6 +92,29 @@ describe("SHN: banner and Date label", () => {
       .filter(([, c]) => c.text === "Banner Guest")
       .map(([key]) => Number(key.split(",")[0]));
     expect(rows[0]).toBeGreaterThan(BANNER_ROWS);
+  });
+
+  it("SHN-07: a booked cell has black text on its yellow", async () => {
+    const id = await bookWithUnit(w, "Black Text", 120);
+    const fake = fakeSheets();
+    const sent: string[] = [];
+    const deps: SyncDeps = {
+      store: testStore(w),
+      sheets: {
+        ...fake.api,
+        batchUpdate: async (book, requests) => {
+          sent.push(JSON.stringify(requests));
+          await fake.api.batchUpdate(book, requests);
+        },
+      },
+      ownerSheetId: "owner",
+      availabilitySheetId: "availability",
+      pollMs: 5,
+    };
+    await syncBooking(deps, id);
+    const cell = sent.find((r) => r.includes("Black Text"))!;
+    expect(cell).toContain(`"foregroundColorStyle":${BLACK}`);
+    expect(cell).toContain("userEnteredFormat.textFormat.foregroundColorStyle");
   });
 
   it("SHN-04: adding the banner to an older tab moves everything down unchanged and renames only the corner", async () => {
