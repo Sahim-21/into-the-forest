@@ -83,7 +83,14 @@ export async function createBookingAction(
   await requireUser();
   const p = saveNewBookingSchema.safeParse(input);
   if (!p.success) return zodFail(p.error);
-  const { values, lines, advance, idempotencyKey, unitIds = [] } = p.data;
+  const {
+    values,
+    lines,
+    advance,
+    idempotencyKey,
+    unitIds = [],
+    holdIds = [],
+  } = p.data;
   const paid = advance ? rupees(advance.amount, null) : null;
   if (advance) {
     if (!paid || "error" in paid || paid.paise <= 0)
@@ -110,6 +117,11 @@ export async function createBookingAction(
       if (unit) t.unit_id = unit;
     });
   else if (unitIds[0]) (payload as { unit_id?: string }).unit_id = unitIds[0];
+  // the agents' holds this booking is made for
+  if (holdIds.length) (payload as { hold_ids?: string[] }).hold_ids = holdIds;
+  // names agents typed since the last look block their rooms
+  const { refreshHoldsFor } = await import("@/lib/sheets/service");
+  await refreshHoldsFor(values.checkInDate, values.checkOutDate);
   // saved together with its advance (if any), and the units are given in the same step: if the money cannot be
   // recorded or no unit is free, no booking is made either
   const r = await createBookingWithAdvance(
@@ -221,6 +233,9 @@ export async function updateBookingAction(
         ? undefined
         : values.changeReason.trim(),
   };
+  // names agents typed since the last look block their rooms
+  const { refreshHoldsFor } = await import("@/lib/sheets/service");
+  await refreshHoldsFor(values.checkInDate, values.checkOutDate);
   const r = unitId
     ? await updateBookingWithUnit(
         bookingId,

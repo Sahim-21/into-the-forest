@@ -1,5 +1,6 @@
 /** Shared by the sheet sync tests: the database side run as the server, a stand-in for Google, and booking helpers. */
 import type { SheetsApi } from "@/lib/sheets/api";
+import type { HoldChanges } from "@/lib/sheets/holds";
 import type { Snapshot, SyncStore } from "@/lib/sheets/sync";
 import type { Unit } from "@/lib/sheets/grid";
 import { createBooking, dateOffset, type World } from "./fixtures";
@@ -42,6 +43,14 @@ export function storeOn(one: One): SyncStore {
     release: (holder) =>
       one<boolean>(`select public.release_sheets_sync_lock($1) r`, [holder]),
     units: () => one<Unit[]>(`select public.sheets_units() r`),
+    applyHolds: (from, to, cells) =>
+      one<HoldChanges>(`select public.apply_sheet_holds($1, $2, $3::jsonb) r`, [
+        from,
+        to,
+        JSON.stringify(cells),
+      ]),
+    markHoldsPainted: (ids) =>
+      one<boolean>(`select public.mark_holds_painted($1::uuid[]) r`, [ids]),
     snapshot: (id) =>
       one<Snapshot | null>(`select public.sheets_sync_snapshot($1) r`, [id]),
     mark: (id, version, result) =>
@@ -110,13 +119,18 @@ export function fakeSheets() {
             }),
           );
         } else if (request.updateCells) {
-          const { start, rows } = request.updateCells;
+          const { start, rows, fields } = request.updateCells;
+          // a write of the look only leaves what is typed there
+          const valueToo = String(fields).includes("userEnteredValue");
           const tab = tabsOf(id).find((t) => t.sheetId === start.sheetId)!;
           rows.forEach((row: any, r: number) =>
             row.values.forEach((v: any, c: number) => {
               const bg = v.userEnteredFormat?.backgroundColor;
-              tab.cells.set(`${start.rowIndex + r},${start.columnIndex + c}`, {
-                text: v.userEnteredValue?.stringValue ?? "",
+              const at = `${start.rowIndex + r},${start.columnIndex + c}`;
+              tab.cells.set(at, {
+                text: valueToo
+                  ? (v.userEnteredValue?.stringValue ?? "")
+                  : (tab.cells.get(at)?.text ?? ""),
                 yellow: bg?.red === 1 && bg?.blue === 0,
               });
             }),

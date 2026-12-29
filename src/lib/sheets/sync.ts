@@ -14,13 +14,17 @@
 import { randomUUID } from "node:crypto";
 import type { SheetsApi } from "./api";
 import {
-  dateLabel,
-  headerRowOf,
+  monthNumber,
+  readHolds,
+  type HoldChanges,
+  type TypedCell,
+} from "./holds";
+import {
+  cellAt,
   INK,
   monthOf,
   monthTabRequests,
   occupiedDays,
-  rowLabel,
   tabTitle,
   YELLOW,
   type Unit,
@@ -42,6 +46,13 @@ export interface Snapshot {
 }
 export interface SyncStore {
   units(): Promise<Unit[]>;
+  /** What the Owner sheet says from one day to another (migration 42). */
+  applyHolds(
+    from: string,
+    to: string,
+    cells: TypedCell[],
+  ): Promise<HoldChanges>;
+  markHoldsPainted(ids: string[]): Promise<boolean>;
   snapshot(bookingId: string): Promise<Snapshot | null>;
   /** False when the booking changed since it was read; nothing is recorded then. */
   mark(
@@ -173,18 +184,11 @@ async function writeCells(
       if (!tab) continue;
       sheetId = tab.sheetId;
     }
-    // rows and columns are found by their labels, not by position
     const grid = await deps.sheets.values(spreadsheetId, title);
     for (const [cellKey, { unit, category, day }] of month.cells) {
       // the unit's row is the first of its name below its stay type's row
-      const under = grid.findIndex((row) => row[0] === category);
-      const label = rowLabel(unit, category);
-      const rowIndex =
-        under < 0
-          ? -1
-          : grid.findIndex((row, i) => i > under && row[0] === label);
-      const columnIndex = headerRowOf(grid)?.indexOf(dateLabel(day)) ?? -1;
-      if (rowIndex < 0 || columnIndex < 0) {
+      const at = cellAt(grid, unit, category, day);
+      if (!at) {
         throw new Error(
           `The tab "${title}" has no cell for ${unit} on ${day}.`,
         );
@@ -192,7 +196,7 @@ async function writeCells(
       const name = holder.get(cellKey);
       requests.push({
         updateCells: {
-          start: { sheetId, rowIndex, columnIndex },
+          start: { sheetId, ...at },
           rows: [
             {
               values: [
@@ -227,7 +231,7 @@ const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** The same Sheets access, renewing the turn before each call. */
-function whileHeld(
+export function whileHeld(
   sheets: SheetsApi,
   store: SyncStore,
   holder: string,
@@ -291,9 +295,23 @@ async function syncHeld(
 ): Promise<SyncResult> {
   let version: number | undefined;
   try {
-    const snap = await deps.store.snapshot(bookingId);
+    let snap = await deps.store.snapshot(bookingId);
     if (!snap) return { status: "failed", reason: "Booking not found." };
     version = snap.version;
+
+    // agents' names are read before anything is written over the sheet, then the booking is read again with them
+    if (snap.allocations.length) {
+      await readHolds(
+        deps,
+        new Set(
+          snap.allocations.flatMap((a) =>
+            occupiedDays(a.check_in, a.check_out).map(monthNumber),
+          ),
+        ),
+      );
+      snap = (await deps.store.snapshot(bookingId))!;
+      version = snap.version;
+    }
 
     let cellsWritten = 0;
     if (snap.allocations.length) {

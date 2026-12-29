@@ -149,6 +149,24 @@ export const dateLabel = (isoDate: string) =>
   `${Number(isoDate.slice(8, 10))} ${MONTHS[Number(isoDate.slice(5, 7)) - 1].slice(0, 3)}`;
 
 /**
+ * Where a unit's day is in a month grid, or null. Rows and columns are found by their labels, not by position: the
+ * unit's row is the first of its name below its stay type's row.
+ */
+export function cellAt(
+  grid: readonly string[][],
+  unit: string,
+  category: string,
+  isoDate: string,
+): { rowIndex: number; columnIndex: number } | null {
+  const under = grid.findIndex((row) => row[0] === category);
+  const label = rowLabel(unit, category);
+  const rowIndex =
+    under < 0 ? -1 : grid.findIndex((row, i) => i > under && row[0] === label);
+  const columnIndex = headerRowOf(grid)?.indexOf(dateLabel(isoDate)) ?? -1;
+  return rowIndex < 0 || columnIndex < 0 ? null : { rowIndex, columnIndex };
+}
+
+/**
  * The days a stay occupies, by the same rule the database uses against double booking: from check-in up to but not
  * including check-out, and a same-day stay still occupies that day.
  */

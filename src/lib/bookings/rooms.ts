@@ -8,6 +8,9 @@ export interface Room {
   label: string;
   stayTypeId: string;
   taken: boolean;
+  /** the agent holding it on any of the days, and those holds */
+  heldBy?: string;
+  holdIds?: string[];
 }
 
 /** True when a stay already booked covers any day of the stay being entered. */
@@ -27,6 +30,10 @@ export interface RoomChoice {
   roomId: string | null;
   /** the room that was picked and cannot be had */
   missed: string | null;
+  /** the agent whose hold is on the picked room */
+  heldBy?: string;
+  /** the holds this booking takes up */
+  holdIds?: string[];
 }
 
 /**
@@ -35,7 +42,12 @@ export interface RoomChoice {
  */
 export function chosenRooms(
   rooms: readonly Room[],
-  lines: readonly { stayTypeId: string; wanted: string | null }[],
+  lines: readonly {
+    stayTypeId: string;
+    wanted: string | null;
+    /** staff said this booking is for the agent holding the room */
+    claim?: boolean;
+  }[],
 ): RoomChoice[] {
   const used = new Set<string>();
   return lines.map((line) => {
@@ -45,7 +57,13 @@ export function chosenRooms(
     if (!room) return { roomId: null, missed: null };
     if (room.taken || used.has(room.id))
       return { roomId: null, missed: room.label };
+    if (room.heldBy && !line.claim)
+      return { roomId: null, missed: null, heldBy: room.heldBy, holdIds: [] };
     used.add(room.id);
-    return { roomId: room.id, missed: null };
+    return {
+      roomId: room.id,
+      missed: null,
+      ...(room.heldBy && { heldBy: room.heldBy, holdIds: room.holdIds }),
+    };
   });
 }

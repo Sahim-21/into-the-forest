@@ -231,6 +231,9 @@ One row per physical unit: `id`, `stay_type_id`, `unit_label`, `active`, `create
 ### 2.8c `booking_unit_allocations` (a unit given to a booking; migration 33)
 Gives a unit to a booking, or to one of its tariff lines (`booking_tariff_id` is empty for a booking with one tariff), for the booking's days (`check_in_date`, `check_out_date`: the IST dates of the booking). `status` is `active` or `cancelled`, and the only allowed change is active to cancelled. An exclusion constraint (`booking_unit_allocations_no_overlap`, btree_gist) refuses two ACTIVE allocations of the same unit on the same day: leaving on a date does not block arriving on it, and a same-day stay occupies that day. A check on insert makes sure the tariff belongs to the booking, the unit is of the stay type booked and switched on, and the days are the booking's days. Never deleted. Used by Add Booking (migration 35).
 
+### 2.8d `room_holds` (rooms agents hold in the Owner spreadsheet; migration 42)
+One row per room per day per name an agent typed: `unit_id`, `day`, `held_by`, `status` (`active`, then `released` when the name is removed, or `booked` when a booking is saved for it) `drawn_at` and `cleared_at` (when the sheets were coloured for it, and uncoloured after release). One active hold per room and day. An active hold refuses an allocation over it, like a double booking, unless the booking names it in `hold_ids`. Written only by `apply_sheet_holds` and `mark_holds_painted` (service role) and by `create_booking_with_advance`; active users can read; never deleted.
+
 ### 2.9 `payment_schedules` (Payment Plan)
 | Column | Type | Rules |
 |---|---|---|
@@ -644,6 +647,7 @@ Verified on hosted after migration 23 (HOSTED_VERIFICATION 0n): 107 functions (+
 - **39:** `sheets_sync_lock` and its three functions, so spreadsheet syncs run one at a time. Applied to hosted 2026-12-27.
 - **40:** `sheets_sync_backlog` (what is not yet in the spreadsheets, service role only) and its index. Applied to hosted 2026-12-27.
 - **41:** staff choose the room: `create_booking_with_advance` reads `unit_id`, and `update_booking_with_unit` moves a booking. A taken room refuses the save (`UNIT_TAKEN`). Applied to hosted 2026-12-27.
+- **42:** `room_holds` (agents hold a room by typing their name in the Owner spreadsheet), `apply_sheet_holds` and `mark_holds_painted` (service role only), a trigger that refuses an allocation over a hold, and `hold_ids` in `create_booking_with_advance`. Applied to hosted 2026-12-29.
 
 **Spreadsheets (decided 2026-12-27):** both Google Sheets have one tab per month ("January 2027"), kept in date order, a column per date and a row per unit under its stay type, below a 3-row booking-confirmation banner and a row of dates labelled "Date". A stay over two months is written in both. Written just after a booking is saved, edited, cancelled or marked no-show; each save also retries up to 3 older unwritten bookings, saves stop retrying one after 5 failures, and the Owner's button and a daily job at 02:00 IST (the backstop) try it however often it has failed.
 - **29 (applied to hosted 2026-11-28; hosted then equalled a local rebuild of migrations 1 to 29, 128 functions):** `create_booking_with_advance` saves a booking and records its advance in one transaction.

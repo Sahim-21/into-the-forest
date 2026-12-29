@@ -144,7 +144,7 @@ export function NewBookingForm({
   const router = useRouter();
   const [v, setV] = useState<BookingFormValues>(initial);
   const [lines, setLines] = useState<
-    (TariffLine & { key: number; room?: string })[]
+    (TariffLine & { key: number; room?: string; claim?: boolean })[]
   >([{ ...emptyLine(), key: 0 }]);
   const [reload, setReload] = useState(0);
   const [nextKey, setNextKey] = useState(1);
@@ -160,7 +160,7 @@ export function NewBookingForm({
     setV((x) => ({ ...x, ...patch }));
   const setLine = (
     key: number,
-    patch: Partial<TariffLine & { room: string }>,
+    patch: Partial<TariffLine & { room: string; claim: boolean }>,
   ) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
@@ -176,7 +176,11 @@ export function NewBookingForm({
   const rooms = useRooms(v.checkInDate, v.checkOutDate, null, reload);
   const choices = chosenRooms(
     rooms?.rooms ?? [],
-    lines.map((l) => ({ stayTypeId: l.stayTypeId, wanted: l.room ?? null })),
+    lines.map((l) => ({
+      stayTypeId: l.stayTypeId,
+      wanted: l.room ?? null,
+      claim: l.claim,
+    })),
   );
 
   // guests who already have this mobile number: "Use this guest"
@@ -231,7 +235,9 @@ export function NewBookingForm({
     if (hasAdvance && paymentType === "")
       errs.paymentType = "Please choose how the advance was paid.";
     if (choices.some((c) => !c.roomId))
-      errs.room = "Please choose a room / block.";
+      errs.room = choices.some((c) => !c.roomId && c.heldBy)
+        ? "An agent holds that room. Tick the box if this booking is theirs, or choose another room."
+        : "Please choose a room / block.";
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       setMessage(
@@ -251,6 +257,7 @@ export function NewBookingForm({
         values,
         idempotencyKey: idemKey,
         unitIds: choices.map((c) => c.roomId),
+        holdIds: choices.flatMap((c) => c.holdIds ?? []),
         ...(severalLines ? { lines: sent } : {}),
         ...(hasAdvance && paymentType !== ""
           ? {
@@ -471,6 +478,7 @@ export function NewBookingForm({
                   stayTypeId={line.stayTypeId}
                   choice={choices[i]}
                   onChange={(room) => setLine(line.key, { room })}
+                  onClaim={(claim) => setLine(line.key, { claim })}
                   usedElsewhere={choices
                     .filter((_, j) => j !== i)
                     .map((c) => c.roomId)}
