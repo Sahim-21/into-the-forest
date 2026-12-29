@@ -53,6 +53,8 @@ export const saveNewBookingSchema = z.object({
   idempotencyKey: uuid,
   /** the room chosen for each tariff line; null or left out = the system picks */
   unitIds: z.array(uuid.nullable()).max(10).optional(),
+  /** agents' holds this booking is made for */
+  holdIds: z.array(uuid).max(400).optional(),
   /** the money taken now; left out when there is no advance */
   advance: z
     .object({

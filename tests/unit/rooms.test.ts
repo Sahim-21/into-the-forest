@@ -53,3 +53,26 @@ describe("RMS: room choice", () => {
     ).toBe(true);
   });
 });
+
+describe("rooms an agent holds", () => {
+  const held: Room[] = [
+    {
+      id: "h",
+      label: "Block 2",
+      stayTypeId: "1",
+      taken: false,
+      heldBy: "Kamal",
+      holdIds: ["a", "b"],
+    },
+  ];
+
+  it("cannot be chosen until the booking is said to be that agent's", () => {
+    const line = { stayTypeId: "1", wanted: "h" };
+    expect(chosenRooms(held, [line])).toEqual([
+      { roomId: null, missed: null, heldBy: "Kamal", holdIds: [] },
+    ]);
+    expect(chosenRooms(held, [{ ...line, claim: true }])).toEqual([
+      { roomId: "h", missed: null, heldBy: "Kamal", holdIds: ["a", "b"] },
+    ]);
+  });
+});

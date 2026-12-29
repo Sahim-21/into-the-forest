@@ -291,7 +291,21 @@ export type Database = {
             foreignKeyName: "booking_tariffs_booking_id_fkey";
             columns: ["booking_id"];
             isOneToOne: false;
+            referencedRelation: "booking_financials";
+            referencedColumns: ["booking_id"];
+          },
+          {
+            foreignKeyName: "booking_tariffs_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
             referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_tariffs_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "user_profiles";
             referencedColumns: ["id"];
           },
           {
@@ -336,6 +350,13 @@ export type Database = {
           unit_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "booking_unit_allocations_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_financials";
+            referencedColumns: ["booking_id"];
+          },
           {
             foreignKeyName: "booking_unit_allocations_booking_id_fkey";
             columns: ["booking_id"];
@@ -1586,12 +1607,55 @@ export type Database = {
           },
         ];
       };
+      room_holds: {
+        Row: {
+          held_by: string;
+          cleared_at: string | null;
+          created_at: string;
+          day: string;
+          ended_at: string | null;
+          id: string;
+          status: string;
+          unit_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          held_by: string;
+          cleared_at?: string | null;
+          created_at?: string;
+          day: string;
+          ended_at?: string | null;
+          id?: string;
+          status?: string;
+          unit_id: string;
+        };
+        Update: {
+          held_by?: string;
+          cleared_at?: string | null;
+          created_at?: string;
+          day?: string;
+          ended_at?: string | null;
+          id?: string;
+          status?: string;
+          unit_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "room_holds_unit_id_fkey";
+            columns: ["unit_id"];
+            isOneToOne: false;
+            referencedRelation: "accommodation_units";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       sheets_sync_lock: {
         Row: {
           expires_at: string | null;
           holder: string | null;
           id: boolean;
         };
+        ComputedFields: never;
         Insert: {
           expires_at?: string | null;
           holder?: string | null;
@@ -1876,10 +1940,7 @@ export type Database = {
         Args: { p_files: Json; p_idem: string; p_payload: Json };
         Returns: Json;
       };
-      allocate_booking_units: {
-        Args: { p_booking: string };
-        Returns: number;
-      };
+      allocate_booking_units: { Args: { p_booking: string }; Returns: number };
       apply_plan_change: {
         Args: {
           p_adj_source: Database["public"]["Enums"]["adjustment_source"];
@@ -1891,6 +1952,10 @@ export type Database = {
           p_source: string;
         };
         Returns: string;
+      };
+      apply_sheet_holds: {
+        Args: { p_cells: Json; p_from: string; p_to: string };
+        Returns: Json;
       };
       approve_payment: {
         Args: { p_expected_version: number; p_id: string };
@@ -2093,6 +2158,10 @@ export type Database = {
         Args: { p_idem: string; p_payload: Json; p_plan: Json };
         Returns: Json;
       };
+      create_booking_lines: {
+        Args: { p_idem: string; p_payload: Json; p_plan: Json };
+        Returns: Json;
+      };
       create_booking_with_advance: {
         Args: {
           p_idem: string;
@@ -2100,10 +2169,6 @@ export type Database = {
           p_payment: Json;
           p_plan: Json;
         };
-        Returns: Json;
-      };
-      create_booking_lines: {
-        Args: { p_idem: string; p_payload: Json; p_plan: Json };
         Returns: Json;
       };
       dashboard_alerts: {
@@ -2242,6 +2307,7 @@ export type Database = {
         Returns: undefined;
       };
       like_safe: { Args: { p_text: string }; Returns: string };
+      mark_holds_painted: { Args: { p_ids: string[] }; Returns: boolean };
       mark_sheets_sync: {
         Args: {
           p_booking: string;
@@ -2434,10 +2500,6 @@ export type Database = {
         Args: { p_files: Json; p_idem: string; p_payload: Json };
         Returns: Json;
       };
-      record_split_payment: {
-        Args: { p_parts: Json };
-        Returns: Json;
-      };
       record_reauth_failure: {
         Args: { p_action: string; p_actor: string; p_target: string };
         Returns: undefined;
@@ -2446,6 +2508,7 @@ export type Database = {
         Args: { p_files: Json; p_idem: string; p_payload: Json };
         Returns: Json;
       };
+      record_split_payment: { Args: { p_parts: Json }; Returns: Json };
       recover_owner_account: {
         Args: { p_reason: string; p_target: string };
         Returns: undefined;
@@ -2856,21 +2919,11 @@ export type Database = {
         Returns: undefined;
       };
       sheets_sync_backlog: {
-        Args: {
-          p_first?: string;
-          p_limit: number;
-          p_max_failures?: number;
-        };
+        Args: { p_first?: string; p_limit: number; p_max_failures?: number };
         Returns: Json;
       };
-      sheets_sync_snapshot: {
-        Args: { p_booking: string };
-        Returns: Json;
-      };
-      sheets_units: {
-        Args: never;
-        Returns: Json;
-      };
+      sheets_sync_snapshot: { Args: { p_booking: string }; Returns: Json };
+      sheets_units: { Args: Record<PropertyKey, never>; Returns: Json };
       today_ist: { Args: Record<PropertyKey, never>; Returns: string };
       update_booking: {
         Args: {

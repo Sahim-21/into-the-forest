@@ -13,7 +13,8 @@ import {
   type SyncResult,
   type SyncStore,
 } from "./sync";
-import type { Unit } from "./grid";
+import { occupiedDays, type Unit } from "./grid";
+import { monthNumber, refreshHolds, type HoldChanges } from "./holds";
 import {
   MAX_FAILURES,
   RETRY_WITH_SAVE,
@@ -34,6 +35,20 @@ function databaseStore(): SyncStore {
   return {
     async units() {
       return unwrap<Unit[]>(await db.rpc("sheets_units"));
+    },
+    async applyHolds(from, to, cells) {
+      return unwrap<HoldChanges>(
+        await db.rpc("apply_sheet_holds", {
+          p_from: from,
+          p_to: to,
+          p_cells: cells.map((c) => ({ ...c })),
+        }),
+      );
+    },
+    async markHoldsPainted(ids) {
+      return unwrap<boolean>(
+        await db.rpc("mark_holds_painted", { p_ids: ids }),
+      );
     },
     async snapshot(id) {
       return unwrap<Snapshot | null>(
@@ -119,6 +134,43 @@ async function run(options: RunOptions): Promise<RunResult> {
   return runBacklog(deps, options);
 }
 
+/**
+ * Reads agents' names before the app shows or gives out rooms, for the months of those days. Short and never throws:
+ * if Google cannot be reached, the holds recorded earlier still apply.
+ */
+export async function refreshHoldsFor(from: string, to: string): Promise<void> {
+  try {
+    await refreshHolds(
+      { ...realDeps(), waitMs: 4_000 },
+      new Set(occupiedDays(from, to).map(monthNumber)),
+    );
+  } catch (error) {
+    console.error(
+      `Agent holds were not read: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+/** The Owner sheet was edited: read it, then write any booking that was typed over. */
+export async function sheetWasEdited(month: number | null): Promise<boolean> {
+  let deps: SyncDeps;
+  try {
+    deps = realDeps();
+  } catch (error) {
+    console.error(
+      `Sheet sync is not set up: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return false;
+  }
+  const read = await refreshHolds(deps, month ? new Set([month]) : undefined);
+  await runBacklog(deps, {
+    limit: RETRY_WITH_SAVE,
+    maxFailures: MAX_FAILURES,
+    budgetMs: 100_000,
+  });
+  return read;
+}
+
 /** After a save: that booking, then a few older ones still waiting. */
 export const syncAfterSave = (bookingId: string) =>
   run({
@@ -136,8 +188,16 @@ export const retryUnsynced = () =>
  * The once-a-day backstop. It also tries the ones that have failed too often to be retried by a save, so that an
  * outage mends itself; one that is broken for good costs one try a day.
  */
-export const dailySync = () =>
-  run({ limit: 100, maxFailures: null, budgetMs: 240_000 });
+export async function dailySync(): Promise<RunResult> {
+  try {
+    await refreshHolds(realDeps());
+  } catch (error) {
+    console.error(
+      `Agent holds were not read: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  return run({ limit: 100, maxFailures: null, budgetMs: 240_000 });
+}
 
 export async function syncBookingToSheets(
   bookingId: string,

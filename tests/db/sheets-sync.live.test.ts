@@ -16,9 +16,12 @@ import {
 import { googleSheets } from "@/lib/sheets/api";
 import { getAccessToken } from "@/lib/sheets/auth";
 import { syncBooking, type SyncDeps } from "@/lib/sheets/sync";
+import { refreshHolds } from "@/lib/sheets/holds";
+import { cellAt } from "@/lib/sheets/grid";
 
 const LIVE = process.env.SHEETS_LIVE_TEST === "1";
 const TABS = ["June 2099", "July 2099"];
+const BLOCKS = "Wooden Cottage \u2013 12 Sharing";
 
 interface Cell {
   text: string;
@@ -180,5 +183,42 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
     expect((await look("4 glass dormitory")).owner).toContain(
       "Unit 1 | 10 Jun | TEST Dorm Guest",
     );
+  }, 180_000);
+
+  it("SHL-02: an agent types a name, books nothing, and removes it", async () => {
+    // Google allows 60 reads a minute, and the test above uses most of them
+    await new Promise((resolve) => setTimeout(resolve, 65_000));
+    const day = new Set([209906]);
+    /** What an agent does by hand: types in the room's cell for 20 June. */
+    const type = async (text: string) => {
+      const grid = await googleSheets.values(books.owner, TABS[0]);
+      const tab = (await testTabs(books.owner)).find(
+        (t) => t.title === TABS[0],
+      )!;
+      const at = cellAt(grid, "Block 2", BLOCKS, "2099-06-20")!;
+      await googleSheets.batchUpdate(books.owner, [
+        {
+          updateCells: {
+            start: { sheetId: tab.sheetId, ...at },
+            rows: [{ values: [{ userEnteredValue: { stringValue: text } }] }],
+            fields: "userEnteredValue",
+          },
+        },
+      ]);
+    };
+    const onThe20th = (marked: string[]) =>
+      marked.filter((m) => m.startsWith("Block 2 | 20 Jun"));
+
+    await type("TEST Kamal");
+    expect(await refreshHolds(deps, day)).toBe(true);
+    let marked = await look("5 agent typed a name");
+    expect(onThe20th(marked.owner)).toEqual(["Block 2 | 20 Jun | TEST Kamal"]);
+    expect(onThe20th(marked.availability)).toEqual(["Block 2 | 20 Jun | "]);
+
+    await type("");
+    expect(await refreshHolds(deps, day)).toBe(true);
+    marked = await look("6 agent removed it");
+    expect(onThe20th(marked.owner)).toEqual([]);
+    expect(onThe20th(marked.availability)).toEqual([]);
   }, 180_000);
 });

@@ -231,6 +231,9 @@ One row per physical unit: `id`, `stay_type_id`, `unit_label`, `active`, `create
 ### 2.8c `booking_unit_allocations` (a unit given to a booking; migration 33)
 Gives a unit to a booking, or to one of its tariff lines (`booking_tariff_id` is empty for a booking with one tariff), for the booking's days (`check_in_date`, `check_out_date`: the IST dates of the booking). `status` is `active` or `cancelled`, and the only allowed change is active to cancelled. An exclusion constraint (`booking_unit_allocations_no_overlap`, btree_gist) refuses two ACTIVE allocations of the same unit on the same day: leaving on a date does not block arriving on it, and a same-day stay occupies that day. A check on insert makes sure the tariff belongs to the booking, the unit is of the stay type booked and switched on, and the days are the booking's days. Never deleted. Used by Add Booking (migration 35).
 
+### 2.8d `room_holds` (rooms agents hold in the Owner spreadsheet; migration 42)
+One row per room per day per name an agent typed: `unit_id`, `day`, `held_by`, `status` (`active`, then `released` when the name is removed, or `booked` when a booking is saved for it) `drawn_at` and `cleared_at` (when the sheets were coloured for it, and uncoloured after release). One active hold per room and day. An active hold refuses an allocation over it, like a double booking, unless the booking names it in `hold_ids`. Written only by `apply_sheet_holds` and `mark_holds_painted` (service role) and by `create_booking_with_advance`; active users can read; never deleted.
+
 ### 2.9 `payment_schedules` (Payment Plan)
 | Column | Type | Rules |
 |---|---|---|

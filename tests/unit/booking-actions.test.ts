@@ -21,6 +21,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock("@/lib/sheets/trigger", () => ({ queueSheetSync: m.queueSheetSync }));
 
+vi.mock("@/lib/sheets/service", () => ({ refreshHoldsFor: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: m.requireUser }));
 vi.mock("@/lib/db/actions", () => ({
