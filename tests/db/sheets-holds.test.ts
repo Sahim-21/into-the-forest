@@ -116,6 +116,24 @@ describe("SHH: agent holds through the sheets", () => {
     expect(t.fake.state.calls).toBe(2);
   });
 
+  it("SHH-07: the turn is kept before each call to Google, so a slow read cannot overlap a write", async () => {
+    const t = await setup(nextDay());
+    t.type("Block 5", "Kamal");
+    let renewals = 0;
+    t.fake.state.calls = 0;
+    await refreshHolds({
+      ...t.deps,
+      store: {
+        ...t.deps.store,
+        renew: (holder, seconds) => {
+          renewals++;
+          return t.deps.store.renew(holder, seconds);
+        },
+      },
+    });
+    expect(renewals).toBe(t.fake.state.calls);
+  });
+
   it("SHH-05: with the turn taken elsewhere nothing is read", async () => {
     const t = await setup(nextDay());
     t.type("Block 3", "Kamal");

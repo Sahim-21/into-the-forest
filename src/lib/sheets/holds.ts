@@ -16,7 +16,12 @@ import {
   YELLOW,
   type Unit,
 } from "./grid";
-import { ensureMonthTab, LEASE_SECONDS, type SyncDeps } from "./sync";
+import {
+  ensureMonthTab,
+  LEASE_SECONDS,
+  whileHeld,
+  type SyncDeps,
+} from "./sync";
 
 export interface HeldCell {
   unit: string;
@@ -174,7 +179,8 @@ export async function refreshHolds(
       await new Promise((resolve) => setTimeout(resolve, pollMs));
     }
     try {
-      await readHolds(deps, months);
+      const sheets = whileHeld(deps.sheets, store, holder);
+      await readHolds({ ...deps, sheets }, months);
       return true;
     } finally {
       await store.release(holder).catch(() => undefined);

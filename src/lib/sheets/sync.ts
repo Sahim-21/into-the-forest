@@ -231,7 +231,7 @@ const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** The same Sheets access, renewing the turn before each call. */
-function whileHeld(
+export function whileHeld(
   sheets: SheetsApi,
   store: SyncStore,
   holder: string,
