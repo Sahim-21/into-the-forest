@@ -190,12 +190,12 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
     await new Promise((resolve) => setTimeout(resolve, 65_000));
     const day = new Set([209906]);
     /** What an agent does by hand: types in the room's cell for 20 June. */
-    const type = async (text: string) => {
+    const type = async (text: string, room = "Block 2") => {
       const grid = await googleSheets.values(books.owner, TABS[0]);
       const tab = (await testTabs(books.owner)).find(
         (t) => t.title === TABS[0],
       )!;
-      const at = cellAt(grid, "Block 2", BLOCKS, "2099-06-20")!;
+      const at = cellAt(grid, room, BLOCKS, "2099-06-20")!;
       await googleSheets.batchUpdate(books.owner, [
         {
           updateCells: {
@@ -220,5 +220,26 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
     marked = await look("6 agent removed it");
     expect(onThe20th(marked.owner)).toEqual([]);
     expect(onThe20th(marked.availability)).toEqual([]);
+
+    // several agents at once, as when a name is pasted or dragged across rooms
+    const rooms = ["Block 1", "Block 3", "Block 4", "Block 5"];
+    for (const [i, room] of rooms.entries())
+      await type(`TEST Agent ${i}`, room);
+    expect(await refreshHolds(deps, day)).toBe(true);
+    marked = await look("7 four names at once");
+    const named = (lines: string[]) =>
+      lines.filter((m) => m.includes("| 20 Jun |")).sort();
+    expect(named(marked.owner)).toEqual(
+      rooms.map((room, i) => `${room} | 20 Jun | TEST Agent ${i}`),
+    );
+    expect(named(marked.availability)).toEqual(
+      rooms.map((room) => `${room} | 20 Jun | `),
+    );
+
+    for (const room of rooms) await type("", room);
+    expect(await refreshHolds(deps, day)).toBe(true);
+    marked = await look("8 all four removed");
+    expect(named(marked.owner)).toEqual([]);
+    expect(named(marked.availability)).toEqual([]);
   }, 180_000);
 });

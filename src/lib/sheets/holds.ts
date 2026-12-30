@@ -37,6 +37,7 @@ export interface TypedCell {
   day: string;
   name: string;
 }
+export type ActiveHold = HeldCell & { name: string };
 
 /** A month as a number, 2027 January being 202701. */
 export const monthNumber = (isoDate: string) =>
@@ -132,11 +133,15 @@ export async function readHolds(
     const grid = await deps.sheets.values(deps.ownerSheetId, tab.title);
     // without its date row the tab cannot be read, and reading it as empty would release every hold
     if (!headerRowOf(grid)) continue;
-    const changes = await deps.store.applyHolds(
-      days[0],
-      days[days.length - 1],
-      typedCells(grid, units, days),
+    const last = days[days.length - 1];
+    // only an emptied cell frees a room: a hold whose cell has gone from the tab (a row or a date deleted) stays
+    const gone = (await deps.store.activeHolds(days[0], last)).filter(
+      (hold) => !cellAt(grid, hold.unit, hold.category, hold.day),
     );
+    const changes = await deps.store.applyHolds(days[0], last, [
+      ...typedCells(grid, units, days),
+      ...gone.map(({ unit, day, name }) => ({ unit, day, name })),
+    ]);
     if (!changes.draw.length && !changes.clear.length) continue;
     await paint(deps, deps.ownerSheetId, tab.sheetId, changes, grid);
     const availability = await ensureMonthTab(
@@ -191,4 +196,20 @@ export async function refreshHolds(
     );
     return false;
   }
+}
+
+/** Google counts its limit on reads by the minute, so a refused look is worth taking again shortly. */
+const RETRY_AFTER_MS = [20_000, 40_000];
+
+/** refreshHolds, tried again when it could not: for when the sheet's notice is all that will bring a name in. */
+export async function refreshHoldsPatiently(
+  deps: SyncDeps,
+  months?: ReadonlySet<number>,
+  waits: readonly number[] = RETRY_AFTER_MS,
+): Promise<boolean> {
+  for (const wait of waits) {
+    if (await refreshHolds(deps, months)) return true;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+  return refreshHolds(deps, months);
 }
