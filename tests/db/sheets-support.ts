@@ -1,6 +1,6 @@
 /** Shared by the sheet sync tests: the database side run as the server, a stand-in for Google, and booking helpers. */
 import type { SheetsApi } from "@/lib/sheets/api";
-import type { HoldChanges } from "@/lib/sheets/holds";
+import type { ActiveHold, HoldChanges } from "@/lib/sheets/holds";
 import type { Snapshot, SyncStore } from "@/lib/sheets/sync";
 import type { Unit } from "@/lib/sheets/grid";
 import { createBooking, dateOffset, type World } from "./fixtures";
@@ -49,6 +49,16 @@ export function storeOn(one: One): SyncStore {
         to,
         JSON.stringify(cells),
       ]),
+    activeHolds: (from, to) =>
+      one<ActiveHold[]>(
+        `select coalesce(jsonb_agg(jsonb_build_object('unit', u.unit_label, 'category', s.name, 'day', h.day,
+                                                     'name', h.held_by)), '[]'::jsonb) r
+           from public.room_holds h
+           join public.accommodation_units u on u.id = h.unit_id
+           join public.stay_types s on s.id = u.stay_type_id
+          where h.status = 'active' and h.day between $1 and $2`,
+        [from, to],
+      ),
     markHoldsPainted: (ids) =>
       one<boolean>(`select public.mark_holds_painted($1::uuid[]) r`, [ids]),
     snapshot: (id) =>

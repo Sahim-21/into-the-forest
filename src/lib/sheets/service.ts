@@ -14,7 +14,12 @@ import {
   type SyncStore,
 } from "./sync";
 import { occupiedDays, type Unit } from "./grid";
-import { monthNumber, refreshHolds, type HoldChanges } from "./holds";
+import {
+  monthNumber,
+  refreshHolds,
+  refreshHoldsPatiently,
+  type HoldChanges,
+} from "./holds";
 import {
   MAX_FAILURES,
   RETRY_WITH_SAVE,
@@ -44,6 +49,33 @@ function databaseStore(): SyncStore {
           p_cells: cells.map((c) => ({ ...c })),
         }),
       );
+    },
+    async activeHolds(from, to) {
+      const rows = unwrap<
+        {
+          day: string;
+          held_by: string;
+          accommodation_units: {
+            unit_label: string;
+            stay_types: { name: string };
+          };
+        }[]
+      >(
+        await db
+          .from("room_holds")
+          .select(
+            "day, held_by, accommodation_units(unit_label, stay_types(name))",
+          )
+          .eq("status", "active")
+          .gte("day", from)
+          .lte("day", to),
+      );
+      return rows.map((r) => ({
+        unit: r.accommodation_units.unit_label,
+        category: r.accommodation_units.stay_types.name,
+        day: r.day,
+        name: r.held_by,
+      }));
     },
     async markHoldsPainted(ids) {
       return unwrap<boolean>(
@@ -162,7 +194,11 @@ export async function sheetWasEdited(month: number | null): Promise<boolean> {
     );
     return false;
   }
-  const read = await refreshHolds(deps, month ? new Set([month]) : undefined);
+  // a shorter wait for the turn than usual, so that every try fits in the request's time
+  const read = await refreshHoldsPatiently(
+    { ...deps, waitMs: 15_000 },
+    month ? new Set([month]) : undefined,
+  );
   await runBacklog(deps, {
     limit: RETRY_WITH_SAVE,
     maxFailures: MAX_FAILURES,

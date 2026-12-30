@@ -18,6 +18,7 @@ import {
   type DashboardData,
 } from "@/components/app/dashboard/dashboard-view";
 import { parseDashboardFilter } from "@/lib/dashboard/filters";
+import { AgentHoldsList } from "@/components/app/dashboard/agent-holds";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) =>
   renderToStaticMarkup(el);
@@ -194,5 +195,19 @@ describe("dashboard view", () => {
     );
     expect(text(out)).toContain("Recorded");
     expect(text(out)).toContain("Self-approved");
+  });
+});
+
+describe("rooms held by agents", () => {
+  const holds = [
+    { id: "1", day: "2027-01-05", agent: "Kamal", room: "Block 1" },
+  ];
+  it("says how many holds the list leaves out", () => {
+    const out = text(html(h(AgentHoldsList, { holds, total: 142 })));
+    expect(out).toContain("Block 1");
+    expect(out).toContain("141 more are in the Owner sheet");
+  });
+  it("says nothing of more when all are shown", () => {
+    expect(html(h(AgentHoldsList, { holds, total: 1 }))).not.toContain("more");
   });
 });

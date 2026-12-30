@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AgentHoldsList } from "@/components/app/dashboard/agent-holds";
 import CollectionChartLoader from "@/components/app/dashboard/collection-chart-loader";
 import { DashboardView } from "@/components/app/dashboard/dashboard-view";
 import { SheetSyncNotice } from "@/components/app/dashboard/sheet-sync-notice";
@@ -18,7 +19,6 @@ import {
 } from "@/lib/dashboard/data";
 import { dashboardHref, parseDashboardFilter } from "@/lib/dashboard/filters";
 import { DateText } from "@/components/app/date-text";
-import Link from "next/link";
 import { todayIst } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
@@ -113,40 +113,26 @@ async function loadNotices() {
 /** Rooms agents hold by typing their name in the Owner spreadsheet, from today on. */
 async function AgentHolds() {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, count } = await supabase
     .from("room_holds")
-    .select("id, day, held_by, accommodation_units(unit_label)")
+    .select("id, day, held_by, accommodation_units(unit_label)", {
+      count: "exact",
+    })
     .eq("status", "active")
     .gte("day", todayIst())
     .order("day")
     .order("held_by")
     .limit(60);
-  if (!data?.length) return null;
   return (
-    <Alert role="status">
-      <AlertTitle>Rooms held by agents</AlertTitle>
-      <AlertDescription className="grid justify-items-start gap-2">
-        <ul className="grid gap-1">
-          {data.map((h) => (
-            <li key={h.id}>
-              <DateText value={h.day} />: {h.accommodation_units.unit_label},{" "}
-              <strong>{h.held_by}</strong>
-            </li>
-          ))}
-        </ul>
-        <p>
-          To book one, add a booking for that date, choose the room and tick
-          that it is the agent&apos;s. To free one, remove the name from the
-          Owner sheet.
-        </p>
-        <Link
-          href="/bookings/new"
-          className="inline-flex min-h-11 items-center font-medium underline"
-        >
-          Add booking
-        </Link>
-      </AlertDescription>
-    </Alert>
+    <AgentHoldsList
+      holds={(data ?? []).map((h) => ({
+        id: h.id,
+        day: h.day,
+        agent: h.held_by,
+        room: h.accommodation_units.unit_label,
+      }))}
+      total={count ?? 0}
+    />
   );
 }
 

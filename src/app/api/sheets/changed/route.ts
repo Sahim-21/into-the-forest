@@ -8,7 +8,7 @@ import { sheetWasEdited } from "@/lib/sheets/service";
  * (scripts/owner-sheet-hook.gs). It only makes the app read the sheet again. 503 when SHEET_HOOK_SECRET is not set, 401 for
  * anyone without it. That secret can be seen by people who may edit the sheet, so it must open nothing else.
  */
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 const say = (status: number, body: object) =>

@@ -42,9 +42,12 @@ export const tabTitle = (year: number, month: number) =>
 
 /** A month tab's place in time (2027 January is 202701). 0 for any other tab. */
 export function monthOf(title: string): number {
-  const [name, year] = title.split(" ");
+  const [name, year, more] = title.split(" ");
   const month = MONTHS.indexOf(name) + 1;
-  return month && /^\d{4}$/.test(year ?? "") ? Number(year) * 100 + month : 0;
+  // "January 2027 old" is somebody's copy, not the month
+  return month && more === undefined && /^\d{4}$/.test(year ?? "")
+    ? Number(year) * 100 + month
+    : 0;
 }
 
 export const BANNER_TEXT = "For booking confirmation, Call 9686087040";

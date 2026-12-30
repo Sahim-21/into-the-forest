@@ -16,6 +16,7 @@ import type { SheetsApi } from "./api";
 import {
   monthNumber,
   readHolds,
+  type ActiveHold,
   type HoldChanges,
   type TypedCell,
 } from "./holds";
@@ -53,6 +54,8 @@ export interface SyncStore {
     cells: TypedCell[],
   ): Promise<HoldChanges>;
   markHoldsPainted(ids: string[]): Promise<boolean>;
+  /** The holds recorded from one day to another. */
+  activeHolds(from: string, to: string): Promise<ActiveHold[]>;
   snapshot(bookingId: string): Promise<Snapshot | null>;
   /** False when the booking changed since it was read; nothing is recorded then. */
   mark(
