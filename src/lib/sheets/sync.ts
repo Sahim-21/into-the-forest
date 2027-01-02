@@ -1,6 +1,6 @@
 /**
  * Writes one booking into the two spreadsheets. The Owner sheet shows the guest's name on a yellow cell; the
- * Availability sheet shows the yellow cell only.
+ * Availability sheet shows "Booked" there, never a name.
  *
  * Every cell the booking has ever had (active and cancelled allocations) is written from what is true now: the guest
  * holding that unit on that day, or blank. So a cancellation or a move clears the old cells, without blanking a cell
@@ -21,6 +21,7 @@ import {
   type TypedCell,
 } from "./holds";
 import {
+  BOOKED,
   cellAt,
   INK,
   monthOf,
@@ -207,9 +208,9 @@ async function writeCells(
                   ? {} // blank and white
                   : {
                       // a string value is never run as a formula
-                      ...(withNames && {
-                        userEnteredValue: { stringValue: name },
-                      }),
+                      userEnteredValue: {
+                        stringValue: withNames ? name : BOOKED,
+                      },
                       userEnteredFormat: {
                         backgroundColor: YELLOW,
                         textFormat: { foregroundColorStyle: INK },

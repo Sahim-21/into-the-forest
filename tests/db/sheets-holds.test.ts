@@ -55,12 +55,14 @@ async function setup(day: number) {
 }
 
 describe("SHH: agent holds through the sheets", () => {
-  it("SHH-01: a typed name turns both cells yellow; only the Owner sheet has the name", async () => {
+  it("SHH-01: a typed name turns both cells yellow; only the Owner sheet has the name, the other says Booked", async () => {
     const t = await setup(nextDay());
     t.type("Block 2", "Kamal");
     await t.refresh();
     expect(t.fake.marked("owner")).toEqual([`Block 2 | ${t.label} | Kamal`]);
-    expect(t.fake.marked("availability")).toEqual([`Block 2 | ${t.label} | `]);
+    expect(t.fake.marked("availability")).toEqual([
+      `Block 2 | ${t.label} | Booked`,
+    ]);
   });
 
   it("SHH-02: removing the name turns both white again", async () => {
@@ -152,7 +154,9 @@ describe("SHH: agent holds through the sheets", () => {
       [5, 5],
     );
     expect(read).toBe(true);
-    expect(t.fake.marked("availability")).toEqual([`Block 2 | ${t.label} | `]);
+    expect(t.fake.marked("availability")).toEqual([
+      `Block 2 | ${t.label} | Booked`,
+    ]);
   });
 
   it("SHH-09: a room's row or a date going missing from the sheet does not free the room", async () => {
@@ -211,7 +215,9 @@ describe("SHH: agent holds through the sheets", () => {
       .tabsOf("owner")
       .push({ sheetId: 1, title: `${real.title} old`, cells });
     await t.refresh();
-    expect(t.fake.marked("availability")).toEqual([`Block 2 | ${t.label} | `]);
+    expect(t.fake.marked("availability")).toEqual([
+      `Block 2 | ${t.label} | Booked`,
+    ]);
   });
 
   it("SHH-05: with the turn taken elsewhere nothing is read", async () => {

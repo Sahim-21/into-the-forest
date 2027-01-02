@@ -249,7 +249,7 @@ async function month(seed: number, index: number) {
         problems.push(
           `${key}: Owner shows "${owner.text}" ${owner.yellow}, want "${want}" ${yellow}`,
         );
-      if (seen.text !== "" || seen.yellow !== yellow)
+      if (seen.text !== (yellow ? "Booked" : "") || seen.yellow !== yellow)
         problems.push(
           `${key}: Availability "${seen.text}" ${seen.yellow}, want ${yellow}`,
         );

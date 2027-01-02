@@ -150,7 +150,7 @@ export function fakeSheets() {
       /* eslint-enable @typescript-eslint/no-explicit-any */
     },
   };
-  /** Every yellow or named cell below the header, as "unit | date | text". */
+  /** Every yellow or written room cell below the header, as "unit | date | text". */
   const marked = (id: string) =>
     tabsOf(id).flatMap((tab) => {
       // the date row: below the banner, or first on an older tab
@@ -160,7 +160,12 @@ export function fakeSheets() {
           .split(",")[0],
       );
       return [...tab.cells]
-        .filter(([key, cell]) => cell.yellow && parseInt(key) > header)
+        .filter(
+          ([key, cell]) =>
+            (cell.yellow || cell.text) &&
+            parseInt(key) > header &&
+            Number(key.split(",")[1]) > 0,
+        )
         .map(([key, cell]) => {
           const [r, c] = key.split(",").map(Number);
           return `${tab.cells.get(`${r},0`)!.text} | ${tab.cells.get(`${header},${c}`)!.text} | ${cell.text}`;

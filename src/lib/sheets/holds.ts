@@ -1,11 +1,13 @@
 /**
  * Agents hold a room by typing their name in the Owner sheet. This reads those names, records them, and colours the
- * cells: yellow while held, white once the name is removed. Only the colour is written, never the text, so nothing an
- * agent is typing is overwritten. The Availability sheet is only ever coloured; typing in it does nothing.
+ * cells: yellow while held, white once the name is removed. In the Owner sheet only the colour is written, never the
+ * text, so nothing an agent is typing is overwritten. The Availability sheet also gets "Booked" in a held cell; typing
+ * in it does nothing.
  */
 import { randomUUID } from "node:crypto";
 import { todayIst } from "@/lib/dates";
 import {
+  BOOKED,
   cellAt,
   dateLabel,
   headerRowOf,
@@ -72,34 +74,37 @@ function typedCells(
   return out;
 }
 
+/** `word` is written in a held cell and taken out of a freed one. Left out, only the colour changes. */
 async function paint(
   deps: SyncDeps,
   spreadsheetId: string,
   sheetId: number,
   changes: HoldChanges,
   grid: string[][],
+  word?: string,
 ): Promise<void> {
-  const request = (cell: HeldCell, format: object) => {
+  const request = (cell: HeldCell, held: boolean) => {
     const at = cellAt(grid, cell.unit, cell.category, cell.day);
+    const value = held && {
+      ...(word && { userEnteredValue: { stringValue: word } }),
+      userEnteredFormat: {
+        backgroundColor: YELLOW,
+        textFormat: { foregroundColorStyle: INK },
+      },
+    };
     return (
       at && {
         updateCells: {
           start: { sheetId, ...at },
-          rows: [{ values: [{ userEnteredFormat: format }] }],
-          fields:
-            "userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.foregroundColorStyle",
+          rows: [{ values: [value || {}] }],
+          fields: `${word ? "userEnteredValue," : ""}userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.foregroundColorStyle`,
         },
       }
     );
   };
   const requests = [
-    ...changes.draw.map((c) =>
-      request(c, {
-        backgroundColor: YELLOW,
-        textFormat: { foregroundColorStyle: INK },
-      }),
-    ),
-    ...changes.clear.map((c) => request(c, {})),
+    ...changes.draw.map((c) => request(c, true)),
+    ...changes.clear.map((c) => request(c, false)),
   ].filter((r) => r !== null);
   if (requests.length) {
     await deps.sheets.batchUpdate(spreadsheetId, requests);
@@ -160,6 +165,7 @@ export async function readHolds(
         deps.availabilitySheetId,
         tabTitle(year, number),
       ),
+      BOOKED,
     );
     await deps.store.markHoldsPainted(
       [...changes.draw, ...changes.clear].map((c) => c.id),
