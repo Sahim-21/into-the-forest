@@ -16,6 +16,8 @@ export const rowLabel = (label: string, category: string) =>
   label === category ? "Unit 1" : label;
 
 export const YELLOW = { red: 1, green: 1, blue: 0 };
+/** What the Availability sheet says in a taken room's cell. It names nobody: that sheet is shared around. */
+export const BOOKED = "Booked";
 /** Text on yellow. A shade off pure black, so that a phone's dark mode does not take it for "no colour chosen". */
 export const INK = { rgbColor: { red: 0.01, green: 0.01, blue: 0.01 } };
 const HEADER_GREY = { red: 0.85, green: 0.85, blue: 0.85 };

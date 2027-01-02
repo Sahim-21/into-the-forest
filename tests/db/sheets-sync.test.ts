@@ -45,7 +45,7 @@ let next = 10;
 const freeDays = () => (next += 40);
 
 describe("SHS: spreadsheet sync", () => {
-  it("SHS-01: name and yellow for the owner, yellow only for availability; no version, stamp or history change", async () => {
+  it("SHS-01: name and yellow for the owner, Booked on yellow for availability; no version, stamp or history change", async () => {
     const { fake, sync } = setup();
     const at = freeDays();
     const id = await bookWithUnit(w, "Asha Rao", at, 2);
@@ -56,7 +56,7 @@ describe("SHS: spreadsheet sync", () => {
       days.map((d) => `Couple Room 1 | ${d} | Asha Rao`),
     );
     expect(fake.marked("availability")).toEqual(
-      days.map((d) => `Couple Room 1 | ${d} | `),
+      days.map((d) => `Couple Room 1 | ${d} | Booked`),
     );
     const after = await bookingState(w, id);
     expect(after).toEqual({

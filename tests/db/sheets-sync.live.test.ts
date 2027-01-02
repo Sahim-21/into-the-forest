@@ -83,6 +83,23 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
     dump[stage] = tabs;
     return marked;
   };
+  /** The text colours of the cells that say Booked in June. */
+  const inks = async (spreadsheetId: string) => {
+    const res = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?includeGridData=true&ranges=${encodeURIComponent(`'${TABS[0]}'`)}&fields=sheets.data.rowData.values(formattedValue,effectiveFormat.textFormat.foregroundColor)`,
+      { headers: { authorization: `Bearer ${await getAccessToken()}` } },
+    );
+    const body = await res.json();
+    const found = new Set<string>();
+    for (const row of body.sheets[0].data[0].rowData)
+      for (const v of row.values ?? []) {
+        if (v.formattedValue !== "Booked") continue;
+        const ink = v.effectiveFormat?.textFormat?.foregroundColor ?? {};
+        const dark = [ink.red, ink.green, ink.blue].every((c) => !c || c < 0.1);
+        found.add(dark ? "black" : JSON.stringify(ink));
+      }
+    return [...found];
+  };
   const daysFromToday = async (date: string) =>
     (
       await w.db.q<{ n: number }>(
@@ -149,7 +166,10 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
         "Couple Room 1 | 10 Jun | TEST Asha Rao",
         "Couple Room 1 | 11 Jun | TEST Asha Rao",
       ],
-      availability: ["Couple Room 1 | 10 Jun | ", "Couple Room 1 | 11 Jun | "],
+      availability: [
+        "Couple Room 1 | 10 Jun | Booked",
+        "Couple Room 1 | 11 Jun | Booked",
+      ],
     });
 
     const long = await bookWithUnit(
@@ -213,7 +233,10 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
     expect(await refreshHolds(deps, day)).toBe(true);
     let marked = await look("5 agent typed a name");
     expect(onThe20th(marked.owner)).toEqual(["Block 2 | 20 Jun | TEST Kamal"]);
-    expect(onThe20th(marked.availability)).toEqual(["Block 2 | 20 Jun | "]);
+    expect(onThe20th(marked.availability)).toEqual([
+      "Block 2 | 20 Jun | Booked",
+    ]);
+    expect(await inks(books.availability)).toEqual(["black"]);
 
     await type("");
     expect(await refreshHolds(deps, day)).toBe(true);
@@ -233,7 +256,7 @@ describe.skipIf(!LIVE)("SHL: the real spreadsheets", () => {
       rooms.map((room, i) => `${room} | 20 Jun | TEST Agent ${i}`),
     );
     expect(named(marked.availability)).toEqual(
-      rooms.map((room) => `${room} | 20 Jun | `),
+      rooms.map((room) => `${room} | 20 Jun | Booked`),
     );
 
     for (const room of rooms) await type("", room);
